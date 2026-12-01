@@ -1,26 +1,99 @@
 @import "tailwindcss";
 
+@theme {
+  --color-forest-green: #114C4A;
+  --color-forest-green-dark: #0C3E3B;
+  --color-forest-green-light: #16625E;
+  --color-ocean-wave: #2C797F;
+  --color-ocean-wave-light: #449DA1;
+  --color-ocean-cyan: #57B2B7;
+  --color-leaf-green: #557C47;
+  --color-leaf-light: #68A84E;
+  --color-bamboo-sprout: #86EFAC;
+  --color-bamboo-sprout-dark: #4ade80;
+  --color-bamboo-sprout-light: #bbf7d0;
+  --color-charcoal: #152423;
+  --color-charcoal-dark: #0E1A1A;
+  --color-muted-earth: #64748B;
+  --color-muted-earth-light: #94A3B8;
+  --color-soft-sand: #F4F8F7;
+  --color-sand-light: #FAFDFD;
+  --font-display: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --background: #F4F8F7;
+  --foreground: #152423;
+  --card: #ffffff;
+  --card-foreground: #152423;
+  --primary: #114C4A;
+  --primary-foreground: #ffffff;
+  --primary-hover: #0C3E3B;
+  --wave-teal: #2C797F;
+  --wave-cyan: #449DA1;
+  --leaf-green: #557C47;
+  --accent: #86EFAC;
+  --accent-foreground: #114C4A;
+  --muted: #64748B;
+  --border: rgba(17, 76, 74, 0.15);
 }
 
 body {
-  background: var(--background);
+  background-color: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: var(--font-display);
+}
+
+/* Glassmorphism Classes */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+.glass-nav {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(17, 76, 74, 0.08);
+  box-shadow: 0 10px 30px -10px rgba(17, 76, 74, 0.08);
+}
+
+.glass-card:hover {
+  border-color: rgba(44, 121, 127, 0.3);
+  box-shadow: 0 15px 35px -10px rgba(17, 76, 74, 0.16);
+}
+
+.glass-dark {
+  background: rgba(14, 26, 26, 0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+/* Material 3 Outlined Input Focus */
+.m3-input {
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1.5px solid #d6d3d1;
+}
+
+.m3-input:focus {
+  outline: none;
+  border-color: #114C4A;
+  box-shadow: 0 0 0 3px rgba(44, 121, 127, 0.2);
 }
