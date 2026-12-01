@@ -6,717 +6,850 @@ import Image from "next/image";
 import { INITIAL_PRODUCTS } from "@/lib/mockData";
 import { ProductCard } from "@/components/catalog/ProductCard";
 import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
-import { MaterialBadge } from "@/components/ui/Badge";
-import { formatCurrency } from "@/lib/utils";
-import { 
-  Leaf, 
-  ShieldCheck, 
-  Truck, 
-  Sparkles, 
-  ArrowRight, 
-  CheckCircle2, 
-  UploadCloud, 
-  BarChart3, 
-  Award,
+import {
+  ArrowRight,
+  CheckCircle2,
   Factory,
-  Building2,
-  Check,
-  Layers,
-  ArrowUpRight,
-  Calculator,
-  Lock,
   Globe2,
-  FileCheck2,
-  ChevronRight,
-  TrendingDown
+  PackageCheck,
+  Layers,
+  ShieldCheck,
+  Store,
+  UtensilsCrossed,
+  Building2,
+  Truck,
+  Briefcase,
+  FileText,
+  Compass,
 } from "lucide-react";
 
+type MaterialKey = "jute" | "areca" | "bamboo";
+
 export default function HomePage() {
-  const [activeMaterialTab, setActiveMaterialTab] = useState<"jute" | "areca" | "bamboo">("jute");
+  const [activeMaterialTab, setActiveMaterialTab] = useState<MaterialKey>("jute");
 
-  const materialHeroSpecs = {
-    jute: {
-      title: "100% Export-Grade Golden Jute",
-      tagline: "Natural bast fiber harvested from rain-fed river basins",
-      moq: "500 units",
-      volumePrice: "$3.65 / unit (at 5,000+ units)",
-      basePrice: "$5.50",
-      savings: "Save 34%",
-      imageUrl: "https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=1000&q=80",
-      certification: "100% Home Compostable in 90 Days",
-      strength: "Tested to 20kg tensile load",
-      branding: "Water-based silkscreen & metallic discharge print",
-      bestFor: "Supermarket chains, retail packaging, corporate gifting, boutique wineries",
-      targetProductId: "a1111111-1111-1111-1111-111111111111",
+  const materialCategories: Array<{
+    key: MaterialKey;
+    name: string;
+    subtitle: string;
+    description: string;
+    material: string;
+    customisation: string;
+    orderModel: string;
+    moq: string;
+    imageUrl: string;
+    imageAlt: string;
+    catalogHref: string;
+    indicativeSpec: string;
+    indicativeTier: string;
+    indicativePrice: string;
+    productId: string;
+  }> = [
+    {
+      key: "jute",
+      name: "Jute Products",
+      subtitle: "Natural Bast Fibre",
+      description:
+        "Natural fibre solutions for reusable bags, retail packaging, agricultural sacks and branded merchandise.",
+      material: "Natural jute & juco fibre blends",
+      customisation: "Screen printing, embroidery & custom sizing",
+      orderModel: "Wholesale & made-to-order bulk runs",
+      moq: "From 500 units",
+      imageUrl:
+        "https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=1000&q=80",
+      imageAlt: "Natural woven jute shopping tote bags prepared for retail and wholesale supply",
+      catalogHref: "/catalog?material=jute",
+      indicativeSpec: "Export-grade shopping / promotional carry tote (Juco / Jute blend)",
+      indicativeTier: "5,000+ units",
+      indicativePrice: "AUD $2.75 / unit",
+      productId: "prod-bag-01",
     },
-    areca: {
-      title: "Naturally Fallen Areca Palm Leaf",
-      tagline: "Heat-pressed sheaths with zero synthetic glues or wax linings",
-      moq: "1,000 units",
-      volumePrice: "$0.52 / unit (at 25,000+ units)",
-      basePrice: "$0.85",
-      savings: "Save 39%",
-      imageUrl: "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=1000&q=80",
-      certification: "AS 5810 Certified Australian Home Compostable",
-      strength: "Oven safe up to 200°C • Microwave & freezer safe",
-      branding: "Thermal laser embossing & food-grade hot stamping",
-      bestFor: "Commercial caterers, eco-resorts, Australian festival venues, food trucks",
-      targetProductId: "a2222222-2222-2222-2222-222222222222",
+    {
+      key: "areca",
+      name: "Areca Palm Leaf",
+      subtitle: "Molded Fallen Sheaths",
+      description:
+        "Rigid, heat-pressed palm leaf dinnerware and bowls engineered for commercial catering and hospitality.",
+      material: "Naturally fallen areca palm fronds",
+      customisation: "Thermal embossing & custom pack counts",
+      orderModel: "Carton and container wholesale supply",
+      moq: "From 1,000 units",
+      imageUrl:
+        "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=1000&q=80",
+      imageAlt: "Pressed areca palm leaf plates stacked for food service and hospitality supply",
+      catalogHref: "/catalog?material=areca",
+      indicativeSpec: "Commercial Areca & Bagasse dinner plate (7\" / 9\" / 10\" formats)",
+      indicativeTier: "10,000+ units",
+      indicativePrice: "AUD $0.58 / unit",
+      productId: "prod-nat-01",
     },
-    bamboo: {
-      title: "Rapidly Renewable MOSO Bamboo & Pulp",
-      tagline: "Hardwood alternative harvesting every 3-5 years without deforestation",
-      moq: "750 units",
-      volumePrice: "$0.88 / unit (at 10,000+ units)",
-      basePrice: "$1.40",
-      savings: "Save 37%",
-      imageUrl: "https://images.unsplash.com/photo-1584345604476-8ec5e12e42dd?auto=format&fit=crop&w=1000&q=80",
-      certification: "FSC® Certified • 100% PFAS-Free Lab Verified",
-      strength: "Mechanical buffing for splinter-free food-safe finish",
-      branding: "Precision CO2 laser engraving & unbleached cotton sleeves",
-      bestFor: "Hospitality chains, wholesale food packaging, airline catering, quick-service dining",
-      targetProductId: "a3333333-3333-3333-3333-333333333333",
+    {
+      key: "bamboo",
+      name: "Bamboo Solutions",
+      subtitle: "Rapidly Renewable Timber & Pulp",
+      description:
+        "Splinter-free cutlery, food packaging and rigid pulp tableware for hospitality and retail distribution.",
+      material: "FSC-sourced MOSO bamboo & pulp",
+      customisation: "Laser etching & custom paper sleeves",
+      orderModel: "Wholesale & private-label manufacturing",
+      moq: "From 2,000 units",
+      imageUrl:
+        "https://images.unsplash.com/photo-1584345604476-8ec5e12e42dd?auto=format&fit=crop&w=1000&q=80",
+      imageAlt: "Natural bamboo cutlery and molded fibre food packaging components",
+      catalogHref: "/catalog?material=bamboo",
+      indicativeSpec: "Commercial MOSO bamboo cutlery (fork / spoon / serrated knife)",
+      indicativeTier: "10,000+ units",
+      indicativePrice: "AUD $0.14 / unit",
+      productId: "prod-nat-05",
     },
-  };
+  ];
 
-  const activeSpec = materialHeroSpecs[activeMaterialTab];
+  const activeMaterial =
+    materialCategories.find((m) => m.key === activeMaterialTab) || materialCategories[0];
   const featuredProducts = INITIAL_PRODUCTS.slice(0, 3);
 
+  const capabilities = [
+    {
+      icon: Compass,
+      title: "Product sourcing",
+      description:
+        "Access to vetted natural materials, qualified manufacturing partners, and commercial product options matched to your specifications.",
+    },
+    {
+      icon: Factory,
+      title: "Manufacturing coordination",
+      description:
+        "Structured support for custom dimensions, material weights, branding methods, pre-production sampling, and production scheduling.",
+    },
+    {
+      icon: PackageCheck,
+      title: "Wholesale procurement",
+      description:
+        "Clear MOQ brackets, volume-based commercial quotations, and consistent supply planning for recurring wholesale programs.",
+    },
+    {
+      icon: Globe2,
+      title: "Supply coordination",
+      description:
+        "End-to-end order visibility, export packaging standards, documentation support, and delivery coordination across destination markets.",
+    },
+  ];
+
+  const manufacturingSteps = [
+    {
+      step: "01",
+      title: "Product requirements",
+      description:
+        "Share your target product specifications, dimensions, material preferences, destination market, and estimated order volumes.",
+    },
+    {
+      step: "02",
+      title: "Sampling and customisation",
+      description:
+        "Evaluate physical samples, custom branding methods, print placement, and packaging formats prior to production sign-off.",
+    },
+    {
+      step: "03",
+      title: "Production and quality review",
+      description:
+        "Confirm production schedules, quality inspection criteria, compliance documentation, and agreed commercial terms.",
+    },
+    {
+      step: "04",
+      title: "Wholesale fulfilment",
+      description:
+        "Coordinate export-ready palletisation, freight booking, and scheduled delivery to your warehouse or distribution network.",
+    },
+  ];
+
+  const industries = [
+    {
+      icon: Store,
+      title: "Retail & Grocery",
+      description: "Reusable carrier bags, produce mesh, and checkout packaging built for everyday durability.",
+    },
+    {
+      icon: UtensilsCrossed,
+      title: "Food Service & Takeaway",
+      description: "Compostable clamshells, bowls, straws, and grease-resistant wraps for commercial kitchens.",
+    },
+    {
+      icon: Building2,
+      title: "Hospitality & Catering",
+      description: "Areca dinnerware, wooden cutlery, and branded guest packaging for events and venues.",
+    },
+    {
+      icon: Truck,
+      title: "Wholesale Distribution",
+      description: "Consistent container and pallet supply programs tailored for regional distributors.",
+    },
+    {
+      icon: Briefcase,
+      title: "Corporate Procurement",
+      description: "Custom-branded event totes, conference merchandise, and ESG-aligned supply programs.",
+    },
+  ];
+
   return (
-    <div className="flex flex-col gap-24 pb-24 overflow-hidden">
-      {/* 1. HERO SECTION: ENTERPRISE PROCUREMENT ENGINE */}
-      <section className="relative pt-8 sm:pt-14 pb-20 px-4 sm:px-6 lg:px-8">
-        {/* Ambient brand radial glows matching logo colors */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-[1600px] h-[520px] bg-gradient-to-b from-[#2C797F]/15 via-[#557C47]/10 to-transparent -z-10 blur-3xl pointer-events-none" />
-
-        <div className="max-w-[1600px] mx-auto space-y-12">
-          {/* Top Supply Chain & Accreditation Ribbon */}
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200/80 pb-4 text-xs text-stone-600">
-            <div className="flex items-center gap-3">
-              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50/90 text-[#114C4A] font-bold text-[11px] border border-[#2C797F]/30 shadow-xs">
-                <Image src="/images/greenwave-emblem.png" alt="Emblem" width={18} height={18} className="w-4 h-4 object-contain inline-block" />
-                <span>Greenwave Enterprise Australia</span>
-              </span>
-              <span className="hidden sm:inline text-stone-400">•</span>
-              <span className="hidden sm:inline font-medium text-stone-700">
-                Direct Port Dispatch: Port Botany (NSW), Melbourne (VIC), Brisbane (QLD)
-              </span>
-            </div>
-            <div className="flex items-center gap-3 text-stone-500 font-mono text-[11px]">
-              <span>ABN: 51 824 753 556</span>
-              <span>•</span>
-              <span className="text-[#114C4A] font-bold">AS 5810 Certified</span>
-            </div>
-          </div>
-
-          {/* Main Hero Split Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            {/* Left Column: PRD Core Value Proposition */}
+    <div className="flex flex-col gap-16 sm:gap-20 lg:gap-24 pb-20 lg:pb-24">
+      {/* 01 · HERO SECTION */}
+      <section className="relative pt-10 sm:pt-14 pb-12 sm:pb-16 bg-gradient-to-b from-white via-[#F4F8F7] to-[#F4F8F7] border-b border-stone-200/70">
+        <div className="max-w-[1320px] mx-auto px-5 sm:px-8 lg:px-10">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            {/* Left Column: Global Commercial Proposition */}
             <div className="lg:col-span-7 space-y-6">
               <div className="space-y-3">
-                <span className="text-xs font-bold uppercase tracking-widest text-[#2C797F] block">
-                  B2B Bulk Procurement & Sustainable Manufacturing
+                <span className="inline-block text-xs font-bold uppercase tracking-widest text-[#2C797F]">
+                  Global B2B Sustainable Supply
                 </span>
-                <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-black text-[#152423] tracking-tight leading-[1.08]">
-                  Connecting Sustainable Factories to{" "}
-                  <span className="text-[#114C4A] relative inline-block">
-                    Australian Enterprises.
-                    <span className="absolute bottom-1.5 left-0 w-full h-3 bg-gradient-to-r from-[#2C797F]/25 to-[#557C47]/25 -z-10 -rotate-1 rounded" />
-                  </span>
+                <h1 className="font-display text-4xl sm:text-5xl lg:text-[54px] font-extrabold text-[#152423] tracking-tight leading-[1.08]">
+                  Sustainable Materials.{" "}
+                  <span className="text-[#114C4A]">Reliable Manufacturing.</span>{" "}
+                  Global Supply.
                 </h1>
               </div>
 
-              <p className="text-base sm:text-lg text-stone-600 leading-relaxed font-sans max-w-3xl">
-                The dedicated procurement platform bridging the gap between natural raw biomass manufacturing and Australian commercial distributors. Direct bulk ordering of certified <strong>Jute</strong>, <strong>Areca palm leaf</strong>, and <strong>Bamboo</strong> materials with bespoke brand print uploading and transparent port freight tracking.
+              <p className="text-base sm:text-[17px] text-stone-600 leading-relaxed max-w-2xl">
+                Greenwave Enterprise connects businesses with sustainable material solutions through manufacturing partnerships, responsible sourcing and wholesale supply. From product development and custom branding to bulk procurement and distribution, we help businesses build dependable supply chains.
               </p>
 
-              {/* Action Buttons */}
-              <div className="flex flex-wrap items-center gap-4 pt-2">
+              {/* Primary & Secondary Commercial CTAs */}
+              <div className="flex flex-wrap items-center gap-3.5 pt-1">
+                <Link href="/#quote">
+                  <Button size="lg" className="text-sm font-semibold px-7">
+                    <span>Request a Quote</span>
+                    <ArrowRight className="w-4 h-4 ml-1.5" />
+                  </Button>
+                </Link>
+
                 <Link href="/catalog">
-                  <Button size="lg" className="shadow-lg shadow-[#114C4A]/20 text-sm font-bold">
-                    <span>Explore Wholesale Catalog</span>
-                    <ArrowRight className="w-4 h-4 ml-1" />
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    className="text-sm font-semibold bg-white hover:bg-stone-50 px-6"
+                  >
+                    <span>Explore Products</span>
                   </Button>
                 </Link>
 
-                <Link href="/checkout/configure">
-                  <Button variant="outline" size="lg" className="text-sm font-semibold bg-white/70 hover:bg-white">
-                    <Sparkles className="w-4 h-4 text-[#114C4A]" />
-                    <span>Launch Customization Engine</span>
-                  </Button>
-                </Link>
-
-                <Link href="/register" className="text-xs font-bold text-[#114C4A] hover:underline px-2 py-1">
-                  Apply for Wholesale ABN Account →
+                <Link
+                  href="/checkout/configure"
+                  className="text-sm font-semibold text-[#114C4A] hover:underline px-2 py-2"
+                >
+                  Configure Custom Order →
                 </Link>
               </div>
 
-              {/* PRD Success Metrics Row */}
-              <div className="grid grid-cols-3 gap-6 pt-6 border-t border-stone-200/80">
+              {/* Substantiated Commercial Capability Strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 pt-6 border-t border-stone-200/90">
                 <div>
-                  <div className="flex items-baseline gap-1">
-                    <strong className="font-display text-2xl sm:text-3xl font-black text-[#114C4A]">
-                      100%
-                    </strong>
-                  </div>
-                  <span className="text-xs text-stone-600 font-semibold block mt-0.5">Natural Raw Biomass</span>
-                  <span className="text-[10px] text-stone-400 block">Jute, Areca & Bamboo</span>
+                  <strong className="font-display text-sm sm:text-base font-bold text-[#152423] block">
+                    Manufacturing &amp; Sourcing
+                  </strong>
+                  <span className="text-xs text-stone-600 block mt-0.5">
+                    Partner production &amp; vetted suppliers
+                  </span>
                 </div>
-
                 <div>
-                  <div className="flex items-baseline gap-1">
-                    <strong className="font-display text-2xl sm:text-3xl font-black text-[#114C4A]">
-                      Up to 39%
-                    </strong>
-                  </div>
-                  <span className="text-xs text-stone-600 font-semibold block mt-0.5">Volume Tier Savings</span>
-                  <span className="text-[10px] text-stone-400 block">Auto-locked at checkout</span>
+                  <strong className="font-display text-sm sm:text-base font-bold text-[#152423] block">
+                    Custom Branding
+                  </strong>
+                  <span className="text-xs text-stone-600 block mt-0.5">
+                    Sizing, finishes &amp; private label
+                  </span>
                 </div>
-
                 <div>
-                  <div className="flex items-baseline gap-1">
-                    <strong className="font-display text-2xl sm:text-3xl font-black text-[#114C4A]">
-                      Strict RLS
-                    </strong>
-                  </div>
-                  <span className="text-xs text-stone-600 font-semibold block mt-0.5">Client Data Isolation</span>
-                  <span className="text-[10px] text-stone-400 block">PostgreSQL tenant security</span>
+                  <strong className="font-display text-sm sm:text-base font-bold text-[#152423] block">
+                    Bulk Wholesale
+                  </strong>
+                  <span className="text-xs text-stone-600 block mt-0.5">
+                    MOQ-tiered commercial quotes
+                  </span>
+                </div>
+                <div>
+                  <strong className="font-display text-sm sm:text-base font-bold text-[#152423] block">
+                    Global Supply
+                  </strong>
+                  <span className="text-xs text-stone-600 block mt-0.5">
+                    International &amp; regional delivery
+                  </span>
                 </div>
               </div>
             </div>
 
-            {/* Right Column: Interactive B2B Procurement Specimen Card */}
+            {/* Right Column: Visual Showcase & Compact Capabilities Summary */}
             <div className="lg:col-span-5">
-              <div className="glass-panel p-6 rounded-3xl border border-stone-200 shadow-xl bg-white/95 space-y-5">
-                {/* Specimen Header & Interactive Material Switcher */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-[10px] uppercase font-bold text-stone-400 tracking-wider">
-                      Interactive Specimen Matrix
-                    </span>
-                    <span className="text-xs font-semibold text-[#114C4A] flex items-center gap-1">
-                      <Sparkles className="w-3.5 h-3.5 text-[#86EFAC]" />
-                      <span>Live Volume Brackets</span>
-                    </span>
-                  </div>
-
-                  {/* Material Switcher Tabs */}
-                  <div className="grid grid-cols-3 gap-1.5 p-1 bg-stone-100/90 rounded-2xl">
-                    {(["jute", "areca", "bamboo"] as const).map((mat) => (
-                      <button
-                        key={mat}
-                        onClick={() => setActiveMaterialTab(mat)}
-                        className={`py-2 px-1 text-center rounded-xl text-xs font-bold transition-all capitalize ${
-                          activeMaterialTab === mat
-                            ? "bg-[#114C4A] text-white shadow-sm"
-                            : "text-stone-600 hover:text-stone-900"
-                        }`}
-                      >
-                        {mat}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Specimen Visual & Badges */}
-                <div className="relative aspect-[16/10] w-full rounded-2xl overflow-hidden bg-stone-100 group">
+              <div className="bg-white rounded-2xl border border-stone-200 shadow-lg overflow-hidden">
+                <div className="relative aspect-[16/10] w-full bg-stone-100">
                   <Image
-                    src={activeSpec.imageUrl}
-                    alt={activeSpec.title}
+                    src="https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=1000&q=80"
+                    alt="Sustainable woven jute bags and natural packaging products for B2B wholesale supply"
                     fill
-                    sizes="(max-width: 768px) 100vw, 500px"
-                    className="object-cover group-hover:scale-105 transition-transform duration-700"
+                    priority
+                    sizes="(max-width: 1024px) 100vw, 520px"
+                    className="object-cover"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-5 text-white">
-                    <span className="text-[10px] text-[#86EFAC] font-bold uppercase tracking-wider">
-                      {activeSpec.tagline}
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0E1A1A]/75 via-[#0E1A1A]/15 to-transparent flex flex-col justify-end p-5 text-white">
+                    <span className="text-xs font-semibold text-[#86EFAC] uppercase tracking-wider">
+                      Commercial Supply &amp; Custom Production
                     </span>
-                    <strong className="font-display text-lg font-bold mt-0.5 leading-snug">
-                      {activeSpec.title}
-                    </strong>
-                    <span className="text-xs text-stone-300 mt-1 flex items-center gap-1">
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#86EFAC]" />
-                      <span>{activeSpec.certification}</span>
-                    </span>
-                  </div>
-
-                  <div className="absolute top-3 right-3 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-full text-white text-[10px] font-bold">
-                    {activeSpec.savings}
+                    <p className="font-display text-lg font-bold mt-0.5">
+                      Natural Fibre Bags, Tableware &amp; Packaging
+                    </p>
                   </div>
                 </div>
 
-                {/* Live Volume Pricing Matrix Breakdown */}
-                <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200/80 space-y-2.5 text-xs">
-                  <div className="flex justify-between items-baseline">
-                    <span className="text-stone-500 font-medium">Standard Factory MOQ:</span>
-                    <strong className="text-stone-900 font-bold">{activeSpec.moq}</strong>
+                <div className="p-6 space-y-4">
+                  <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-stone-500">
+                    <span>Supply Scope</span>
+                    <span className="text-[#114C4A]">B2B Direct</span>
                   </div>
-                  <div className="flex justify-between items-baseline">
-                    <span className="text-stone-500 font-medium">Wholesale Pricing:</span>
-                    <div className="text-right">
-                      <span className="line-through text-stone-400 mr-1.5">{activeSpec.basePrice}</span>
-                      <strong className="font-display text-sm font-extrabold text-[#114C4A]">
-                        {activeSpec.volumePrice}
-                      </strong>
+                  <div className="grid grid-cols-1 gap-2.5 text-sm text-stone-700">
+                    <div className="flex items-center justify-between py-2 border-b border-stone-100">
+                      <span className="text-stone-500">Core Materials</span>
+                      <span className="font-semibold text-stone-900">Jute, Areca, Bamboo, Starch</span>
+                    </div>
+                    <div className="flex items-center justify-between py-2 border-b border-stone-100">
+                      <span className="text-stone-500">Order Models</span>
+                      <span className="font-semibold text-stone-900">Wholesale &amp; Custom Manufacturing</span>
+                    </div>
+                    <div className="flex items-center justify-between py-1">
+                      <span className="text-stone-500">Commercial Support</span>
+                      <span className="font-semibold text-stone-900">Sampling, Specs &amp; RFQ Pricing</span>
                     </div>
                   </div>
-                  <div className="flex justify-between items-baseline pt-2 border-t border-stone-200 text-stone-600">
-                    <span>Bespoke Branding:</span>
-                    <span className="font-medium text-stone-900 text-right">{activeSpec.branding}</span>
-                  </div>
                 </div>
-
-                {/* Quick Link to Product Details */}
-                <Link
-                  href={`/product/${activeSpec.targetProductId}`}
-                  className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#114C4A] hover:bg-[#0C3E3B] text-white text-xs font-bold shadow-md transition"
-                >
-                  <span>Configure {activeMaterialTab.toUpperCase()} Bulk Quote</span>
-                  <ArrowRight className="w-4 h-4 text-[#86EFAC]" />
-                </Link>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 2. THE THREE NATURAL CORE BIOMASS MATERIALS (PRD SECTION 1 & 4) */}
-      <section id="materials" className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 w-full space-y-12">
-        <div className="text-center max-w-3xl mx-auto space-y-3">
-          <span className="text-xs font-bold uppercase tracking-widest text-[#114C4A]">
-            PRD Material Specifications
+      {/* 02 · CAPABILITIES SECTION */}
+      <section id="about" className="max-w-[1320px] mx-auto px-5 sm:px-8 lg:px-10 w-full space-y-10">
+        <div className="max-w-2xl space-y-2.5">
+          <span className="text-xs font-bold uppercase tracking-widest text-[#2C797F]">
+            Procurement &amp; Supply Capabilities
           </span>
-          <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1F2937] tracking-tight">
-            Certified Australian Biodegradable Standards
+          <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#152423] tracking-tight">
+            A more connected approach to procurement
           </h2>
-          <p className="text-stone-600 text-sm sm:text-base leading-relaxed">
-            Eliminating fossil-fuel derived plastics with 100% natural, rapidly renewable plant fibers. Validated to meet AS 5810 Australian composting and quarantine standards.
+          <p className="text-base text-stone-600 leading-relaxed">
+            Built for international buyers, hospitality groups, and wholesale distributors seeking consistent material quality and reliable production coordination.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {/* Material 1: Jute */}
-          <Card className="p-8 rounded-3xl border border-stone-200/80 hover:border-amber-400/80 transition duration-300 flex flex-col justify-between group">
-            <div className="space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-900 flex items-center justify-center font-display font-black text-xl shadow-sm">
-                J
-              </div>
-              <div>
-                <span className="text-[10px] uppercase font-bold text-amber-800 tracking-wider">
-                  The Golden Fiber
-                </span>
-                <h3 className="font-display text-2xl font-bold text-stone-900 mt-0.5">
-                  100% Golden Jute
-                </h3>
-              </div>
-              <p className="text-xs text-stone-600 leading-relaxed">
-                Export-grade Corchorus olitorius bast fiber cultivated in rain-fed alluvial soils. Features massive tensile load capacities (up to 20kg), reinforced padded cotton webbing handles, and water-resistant plant-based interior laminations.
-              </p>
-
-              <div className="space-y-2 pt-2 border-t border-stone-100 text-xs text-stone-600">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#114C4A] shrink-0" />
-                  <span>100% Home compostable in 90 days</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#114C4A] shrink-0" />
-                  <span>Precision silkscreen & water-based pigment branding</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#114C4A] shrink-0" />
-                  <span>Standard bulk cartons: 100–250 units / palletized</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-6 mt-6 border-t border-stone-100 flex items-center justify-between">
-              <span className="text-xs font-bold text-stone-900">MOQ: 500 units</span>
-              <Link
-                href="/catalog?material=jute"
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#114C4A] hover:underline"
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          {capabilities.map((cap) => {
+            const Icon = cap.icon;
+            return (
+              <div
+                key={cap.title}
+                className="bg-white p-6 rounded-2xl border border-stone-200/90 shadow-xs space-y-3 flex flex-col"
               >
-                <span>View Jute Catalog</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          </Card>
-
-          {/* Material 2: Areca */}
-          <Card className="p-8 rounded-3xl border border-stone-200/80 hover:border-emerald-400/80 transition duration-300 flex flex-col justify-between group">
-            <div className="space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-[#114C4A] flex items-center justify-center font-display font-black text-xl shadow-sm">
-                A
-              </div>
-              <div>
-                <span className="text-[10px] uppercase font-bold text-emerald-800 tracking-wider">
-                  Naturally Shed Leaves
-                </span>
-                <h3 className="font-display text-2xl font-bold text-stone-900 mt-0.5">
-                  Areca Palm Leaf
+                <div className="w-10 h-10 rounded-xl bg-[#F4F8F7] border border-[#114C4A]/15 text-[#114C4A] flex items-center justify-center">
+                  <Icon className="w-5 h-5" />
+                </div>
+                <h3 className="font-display text-lg font-bold text-stone-900">
+                  {cap.title}
                 </h3>
+                <p className="text-sm text-stone-600 leading-relaxed">
+                  {cap.description}
+                </p>
               </div>
-              <p className="text-xs text-stone-600 leading-relaxed">
-                Cooperative-harvested naturally fallen palm fronds. Washed in mountain spring water, sanitized, and steam-pressed without any synthetic binders, glue, or chemical treatments. 100% leak-proof for hot curries, soups, and heavy dinners.
-              </p>
-
-              <div className="space-y-2 pt-2 border-t border-stone-100 text-xs text-stone-600">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#114C4A] shrink-0" />
-                  <span>AS 5810 Australian Home Compostable Certified</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#114C4A] shrink-0" />
-                  <span>Oven-safe up to 200°C for 45 minutes</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#114C4A] shrink-0" />
-                  <span>Zero trees cut down; 100% agricultural byproduct</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-6 mt-6 border-t border-stone-100 flex items-center justify-between">
-              <span className="text-xs font-bold text-stone-900">MOQ: 1,000 units</span>
-              <Link
-                href="/catalog?material=areca"
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#114C4A] hover:underline"
-              >
-                <span>View Areca Plates</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          </Card>
-
-          {/* Material 3: Bamboo */}
-          <Card className="p-8 rounded-3xl border border-stone-200/80 hover:border-lime-400/80 transition duration-300 flex flex-col justify-between group">
-            <div className="space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-lime-100 text-lime-900 flex items-center justify-center font-display font-black text-xl shadow-sm">
-                B
-              </div>
-              <div>
-                <span className="text-[10px] uppercase font-bold text-lime-800 tracking-wider">
-                  Fastest Growing Biomass
-                </span>
-                <h3 className="font-display text-2xl font-bold text-stone-900 mt-0.5">
-                  MOSO Bamboo & Pulp
-                </h3>
-              </div>
-              <p className="text-xs text-stone-600 leading-relaxed">
-                Harvested from sustainably managed bamboo plantations without root destruction. Converted into splinter-free commercial cutlery, food packaging, and rigid takeaway bowls without synthetic plastic lining or harmful PFAS chemicals.
-              </p>
-
-              <div className="space-y-2 pt-2 border-t border-stone-100 text-xs text-stone-600">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#114C4A] shrink-0" />
-                  <span>FSC® Chain-of-Custody Certified</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#114C4A] shrink-0" />
-                  <span>Precision CO2 laser branding & custom etching</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#114C4A] shrink-0" />
-                  <span>Rigid unbleached bamboo pulp lids and containers</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-6 mt-6 border-t border-stone-100 flex items-center justify-between">
-              <span className="text-xs font-bold text-stone-900">MOQ: 750 units</span>
-              <Link
-                href="/catalog?material=bamboo"
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#114C4A] hover:underline"
-              >
-                <span>View Bamboo Solutions</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          </Card>
+            );
+          })}
         </div>
       </section>
 
-      {/* 3. OPERATIONAL SIMPLICITY: ELIMINATING PROCUREMENT FATIGUE (PRD GOAL #2) */}
-      <section className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="glass-panel p-8 sm:p-12 rounded-3xl border border-stone-200/80 shadow-sm space-y-8">
-          <div className="max-w-3xl space-y-2">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#114C4A]">
-              Operational Simplicity vs Procurement Fatigue
+      {/* 03 · PRODUCT & MATERIAL CATEGORIES */}
+      <section id="materials" className="max-w-[1320px] mx-auto px-5 sm:px-8 lg:px-10 w-full space-y-10">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="max-w-2xl space-y-2.5">
+            <span className="text-xs font-bold uppercase tracking-widest text-[#2C797F]">
+              Material Portfolio
             </span>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2937]">
-              Engineered to Solve Australian Enterprise Procurement Friction
+            <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#152423] tracking-tight">
+              Natural Materials for Commercial Supply
             </h2>
-            <p className="text-stone-600 text-xs sm:text-sm leading-relaxed">
-              Australian distributors and commercial buyers face fragmented brokers, opaque margins, and uncertain customs compliance when sourcing eco-materials. Greenwave Enterprise provides a transparent, single-source procurement portal.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-4">
-            {/* Traditional Broker Friction */}
-            <div className="p-6 rounded-2xl bg-stone-100/70 border border-stone-200 space-y-4">
-              <div className="flex items-center gap-2 text-stone-800 font-bold text-sm">
-                <span className="w-6 h-6 rounded-full bg-stone-300 text-stone-700 flex items-center justify-center text-xs font-black">
-                  ✕
-                </span>
-                <span>Traditional Wholesale & Broker Sourcing</span>
-              </div>
-              <ul className="space-y-2 text-xs text-stone-600">
-                <li className="flex items-start gap-2">
-                  <span className="text-rose-500 font-bold">•</span>
-                  <span>Multiple middleman markups inflating unit prices by 40–80%.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-rose-500 font-bold">•</span>
-                  <span>Manual email chains for vector proofs leading to production delays.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-rose-500 font-bold">•</span>
-                  <span>Uncertain quarantine clearance at Australian ports (DAFF biosecurity risks).</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-rose-500 font-bold">•</span>
-                  <span>Zero visibility into manufacturing runs and local freight dispatch.</span>
-                </li>
-              </ul>
-            </div>
-
-            {/* The Greenwave Enterprise Portal */}
-            <div className="p-6 rounded-2xl bg-emerald-50/80 border-2 border-emerald-300 space-y-4">
-              <div className="flex items-center gap-2 text-emerald-950 font-bold text-sm">
-                <span className="w-6 h-6 rounded-full bg-[#114C4A] text-white flex items-center justify-center text-xs font-black">
-                  ✓
-                </span>
-                <span>The Greenwave Enterprise Digital Portal</span>
-              </div>
-              <ul className="space-y-2 text-xs text-emerald-950 font-medium">
-                <li className="flex items-start gap-2">
-                  <Check className="w-4 h-4 text-[#114C4A] shrink-0 mt-0.5" />
-                  <span>Direct factory volume tiering auto-calculated with MOQ thresholds.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <Check className="w-4 h-4 text-[#114C4A] shrink-0 mt-0.5" />
-                  <span>In-flow vector artwork uploading to private Supabase Storage buckets.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <Check className="w-4 h-4 text-[#114C4A] shrink-0 mt-0.5" />
-                  <span>Pre-cleared Australian biosecurity certification with AS 5810 compliance.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <Check className="w-4 h-4 text-[#114C4A] shrink-0 mt-0.5" />
-                  <span>Live 4-phase tracking: Review ➔ Manufacturing ➔ Freight ➔ Delivered.</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. BESPOKE CUSTOMIZATION ENGINE SHOWCASE (PRD GOAL #4) */}
-      <section id="custom-manufacturing" className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="glass-dark rounded-3xl p-8 sm:p-14 relative overflow-hidden shadow-2xl bg-[#1F2937] text-white">
-          <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-[#114C4A]/30 rounded-full blur-3xl pointer-events-none" />
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center relative z-10">
-            <div className="lg:col-span-7 space-y-5">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#86EFAC]/20 text-[#86EFAC] text-xs font-bold">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Bespoke Product Fulfillment</span>
-              </div>
-              <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-black text-white leading-tight">
-                Your Brand On Certified Sustainable Materials.
-              </h2>
-              <p className="text-stone-300 text-sm leading-relaxed max-w-xl">
-                Upload proprietary enterprise vector logos, silkscreen artwork, or hot-stamp guidelines directly during quote configuration. Our technicians prepare precision proofs with eco-friendly water-based pigments and laser engraving.
-              </p>
-
-              {/* 3-Step Linear Pipeline */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-                <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-1">
-                  <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center font-display font-bold text-xs text-[#86EFAC]">
-                    01
-                  </div>
-                  <strong className="block text-sm font-bold text-white pt-1">Volume Tier Lock</strong>
-                  <span className="text-[11px] text-stone-400 block">Automatic MOQ & volume discount calculation</span>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-1">
-                  <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center font-display font-bold text-xs text-[#86EFAC]">
-                    02
-                  </div>
-                  <strong className="block text-sm font-bold text-white pt-1">Vector Ingestion</strong>
-                  <span className="text-[11px] text-stone-400 block">Isolated Supabase storage under strict RLS</span>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-1">
-                  <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center font-display font-bold text-xs text-[#86EFAC]">
-                    03
-                  </div>
-                  <strong className="block text-sm font-bold text-white pt-1">Factory Pressing</strong>
-                  <span className="text-[11px] text-stone-400 block">Eco inks & end-to-end freight visibility</span>
-                </div>
-              </div>
-
-              <div className="pt-4 flex flex-wrap gap-4 items-center">
-                <Link href="/checkout/configure">
-                  <Button variant="accent" size="lg" className="text-xs sm:text-sm font-bold">
-                    <span>Open Customization Engine</span>
-                    <ArrowRight className="w-4 h-4 ml-1" />
-                  </Button>
-                </Link>
-                <span className="text-xs text-stone-400">Supported: SVG, AI, EPS, PDF, high-res PNG</span>
-              </div>
-            </div>
-
-            {/* Right: Digital Proof Specimen Preview */}
-            <div className="lg:col-span-5">
-              <div className="p-6 rounded-2xl bg-stone-900/90 border border-white/20 shadow-xl space-y-4">
-                <div className="flex items-center justify-between border-b border-white/10 pb-3 text-xs">
-                  <span className="text-stone-400 uppercase font-bold tracking-wider">
-                    Digital Proof Inspection
-                  </span>
-                  <span className="text-[#86EFAC] font-mono">Proof Spec #GW-8821</span>
-                </div>
-
-                <div className="aspect-[4/3] rounded-xl bg-black/60 border border-white/10 flex flex-col items-center justify-center p-6 text-center relative overflow-hidden">
-                  <div className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-[#114C4A] to-[#16625E] flex items-center justify-center mb-3 shadow-lg">
-                    <Leaf className="w-10 h-10 text-[#86EFAC]" />
-                  </div>
-                  <strong className="font-display text-base tracking-wider text-white">
-                    CLIENT BRAND EMBLEM
-                  </strong>
-                  <span className="text-[11px] text-[#86EFAC] mt-1 font-mono">
-                    Water-Based Ink • Pantones: 3435C / 360C
-                  </span>
-                  <div className="absolute bottom-2 right-2 text-[9px] text-stone-500 font-mono">
-                    Bleed: 15mm • Vector Verified
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between text-[11px] text-stone-400">
-                  <span>Customization Adoption Rate: <strong>94%</strong></span>
-                  <span className="text-emerald-400">Zero Setup Fees for Bulk POs</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 5. HIGH-DEMAND WHOLESALE BATCHES */}
-      <section className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 w-full space-y-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <span className="text-xs font-bold uppercase tracking-widest text-[#114C4A]">
-              High Demand Batches
-            </span>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2937]">
-              Featured B2B Wholesale Inventory
-            </h2>
-            <p className="text-stone-500 text-xs sm:text-sm mt-1">
-              Direct factory procurement ready for Australian port dispatch. Volume pricing auto-calculated with MOQ brackets.
+            <p className="text-base text-stone-600 leading-relaxed">
+              Explore our core product families engineered from renewable plant fibres and agricultural byproducts.
             </p>
           </div>
           <Link
             href="/catalog"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#114C4A] hover:underline shrink-0"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#114C4A] hover:underline shrink-0"
           >
-            <span>Explore All Products in Catalog</span>
+            <span>Browse Full Product Catalog</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        {/* 3 Material Cards with Consistent Image Heights */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-7">
+          {materialCategories.map((mat) => (
+            <div
+              key={mat.key}
+              className="bg-white rounded-2xl border border-stone-200/90 shadow-xs overflow-hidden flex flex-col"
+            >
+              <div className="relative aspect-[16/10] w-full bg-stone-100">
+                <Image
+                  src={mat.imageUrl}
+                  alt={mat.imageAlt}
+                  fill
+                  sizes="(max-width: 768px) 100vw, 420px"
+                  className="object-cover"
+                />
+              </div>
+
+              <div className="p-6 flex flex-col flex-1 justify-between gap-5">
+                <div className="space-y-3">
+                  <div>
+                    <span className="text-xs font-semibold uppercase tracking-wider text-[#2C797F]">
+                      {mat.subtitle}
+                    </span>
+                    <h3 className="font-display text-xl font-bold text-stone-900 mt-0.5">
+                      {mat.name}
+                    </h3>
+                  </div>
+
+                  <p className="text-sm text-stone-600 leading-relaxed">
+                    {mat.description}
+                  </p>
+
+                  <dl className="space-y-2 pt-3 border-t border-stone-100 text-sm">
+                    <div className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-[#114C4A] shrink-0 mt-0.5" />
+                      <div>
+                        <dt className="inline font-semibold text-stone-800">Material: </dt>
+                        <dd className="inline text-stone-600">{mat.material}</dd>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-[#114C4A] shrink-0 mt-0.5" />
+                      <div>
+                        <dt className="inline font-semibold text-stone-800">Customisation: </dt>
+                        <dd className="inline text-stone-600">{mat.customisation}</dd>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-[#114C4A] shrink-0 mt-0.5" />
+                      <div>
+                        <dt className="inline font-semibold text-stone-800">Order model: </dt>
+                        <dd className="inline text-stone-600">{mat.orderModel}</dd>
+                      </div>
+                    </div>
+                  </dl>
+                </div>
+
+                <div className="pt-4 border-t border-stone-100 space-y-3">
+                  <div className="flex items-center justify-between text-xs text-stone-600">
+                    <span>Typical MOQ</span>
+                    <strong className="text-stone-900 font-semibold">{mat.moq}</strong>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <Link
+                      href={mat.catalogHref}
+                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#114C4A] hover:underline"
+                    >
+                      <span>Explore {mat.name}</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+                    <Link
+                      href="/#quality"
+                      className="text-xs font-medium text-stone-500 hover:text-stone-800"
+                    >
+                      Specifications
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Interactive Material Specification & Indicative Pricing Explorer */}
+        <div className="bg-white rounded-2xl border border-stone-200/90 p-6 sm:p-8 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-100 pb-5">
+            <div>
+              <h3 className="font-display text-lg font-bold text-stone-900">
+                Indicative Volume Specification Preview
+              </h3>
+              <p className="text-sm text-stone-600 mt-0.5">
+                Compare indicative ex-factory unit rates by material family. Formal pricing is confirmed per specification and destination.
+              </p>
+            </div>
+            <div className="inline-flex p-1 bg-stone-100 rounded-xl shrink-0">
+              {materialCategories.map((mat) => (
+                <button
+                  key={mat.key}
+                  type="button"
+                  onClick={() => setActiveMaterialTab(mat.key)}
+                  className={`px-4 py-2 rounded-lg text-xs font-semibold transition ${
+                    activeMaterialTab === mat.key
+                      ? "bg-[#114C4A] text-white shadow-xs"
+                      : "text-stone-600 hover:text-stone-900"
+                  }`}
+                >
+                  {mat.name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+            <div className="md:col-span-5 space-y-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#2C797F]">
+                Indicative Product Specification
+              </span>
+              <p className="text-sm font-medium text-stone-900">
+                {activeMaterial.indicativeSpec}
+              </p>
+              <p className="text-xs text-stone-500">
+                Excludes international freight, import duties, and local taxes. Quote validity subject to confirmed artwork and volume.
+              </p>
+            </div>
+
+            <div className="md:col-span-4 grid grid-cols-2 gap-4 bg-[#F4F8F7] p-4 rounded-xl border border-stone-200/70 text-sm">
+              <div>
+                <span className="text-xs text-stone-500 block">Indicative Tier</span>
+                <strong className="text-stone-900 font-semibold">{activeMaterial.indicativeTier}</strong>
+              </div>
+              <div>
+                <span className="text-xs text-stone-500 block">Indicative Unit Rate</span>
+                <strong className="text-[#114C4A] font-bold">{activeMaterial.indicativePrice}</strong>
+              </div>
+            </div>
+
+            <div className="md:col-span-3 flex flex-col sm:flex-row md:flex-col gap-2">
+              <Link
+                href={`/product/${activeMaterial.productId}`}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-[#114C4A] hover:bg-[#0C3E3B] text-white text-xs font-semibold transition"
+              >
+                <span>View Tier Options</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+              <Link
+                href="/#quote"
+                className="inline-flex items-center justify-center px-4 py-2 rounded-full border border-stone-300 text-stone-700 hover:bg-stone-50 text-xs font-semibold transition"
+              >
+                Request Formal RFQ
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 04 · CUSTOM MANUFACTURING WORKFLOW */}
+      <section id="manufacturing" className="max-w-[1320px] mx-auto px-5 sm:px-8 lg:px-10 w-full">
+        <div className="rounded-3xl p-8 sm:p-12 lg:p-14 bg-[#0E1A1A] text-white relative overflow-hidden">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center relative z-10">
+            <div className="lg:col-span-7 space-y-6">
+              <div className="space-y-2.5">
+                <span className="text-xs font-bold uppercase tracking-widest text-[#86EFAC]">
+                  Custom Manufacturing &amp; Private Label
+                </span>
+                <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-white leading-tight">
+                  From product brief to production
+                </h2>
+                <p className="text-stone-300 text-base leading-relaxed max-w-2xl">
+                  Whether you are developing branded retail packaging or custom-dimension food service ware, our team coordinates material selection, sampling, quality assurance, and wholesale fulfilment.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {manufacturingSteps.map((item) => (
+                  <div
+                    key={item.step}
+                    className="p-5 rounded-2xl bg-white/5 border border-white/10 space-y-2"
+                  >
+                    <span className="text-xs font-bold text-[#86EFAC] font-mono">
+                      STEP {item.step}
+                    </span>
+                    <h3 className="font-display text-base font-bold text-white">
+                      {item.title}
+                    </h3>
+                    <p className="text-sm text-stone-300 leading-relaxed">
+                      {item.description}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="pt-2 flex flex-wrap gap-3.5 items-center">
+                <Link href="/checkout/configure">
+                  <Button variant="accent" size="lg" className="text-sm font-semibold">
+                    <span>Start Custom Quote Configuration</span>
+                    <ArrowRight className="w-4 h-4 ml-1.5" />
+                  </Button>
+                </Link>
+                <Link
+                  href="/#quote"
+                  className="text-sm font-semibold text-stone-200 hover:text-white px-3 py-2"
+                >
+                  Request Pre-Production Sample →
+                </Link>
+              </div>
+            </div>
+
+            {/* Right Column: Specification & Sampling Summary */}
+            <div className="lg:col-span-5">
+              <div className="rounded-2xl bg-[#152423] border border-white/15 overflow-hidden shadow-xl">
+                <div className="relative aspect-[16/10] w-full bg-stone-900">
+                  <Image
+                    src="https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=1000&q=80"
+                    alt="Custom-branded natural fibre bags and commercial wholesale manufacturing finish"
+                    fill
+                    sizes="(max-width: 1024px) 100vw, 480px"
+                    className="object-cover"
+                  />
+                </div>
+                <div className="p-6 space-y-4">
+                  <div className="border-b border-white/10 pb-3">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-[#86EFAC]">
+                      Manufacturing Specifications
+                    </span>
+                    <h3 className="font-display text-lg font-bold text-white mt-0.5">
+                      Customisation &amp; Quality Control
+                    </h3>
+                  </div>
+
+                  <ul className="space-y-2.5 text-sm text-stone-300">
+                    <li className="flex items-start gap-2.5">
+                      <CheckCircle2 className="w-4 h-4 text-[#86EFAC] shrink-0 mt-0.5" />
+                      <span>Water-based screen printing, thermal embossing, and CO2 laser etching</span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <CheckCircle2 className="w-4 h-4 text-[#86EFAC] shrink-0 mt-0.5" />
+                      <span>Pre-production physical samples and artwork proof sign-off</span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <CheckCircle2 className="w-4 h-4 text-[#86EFAC] shrink-0 mt-0.5" />
+                      <span>Custom carton labelling, palletisation, and export packing lists</span>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 05 · FEATURED PRODUCTS & WHOLESALE SOLUTIONS */}
+      <section className="max-w-[1320px] mx-auto px-5 sm:px-8 lg:px-10 w-full space-y-8">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="space-y-1.5">
+            <span className="text-xs font-bold uppercase tracking-widest text-[#2C797F]">
+              Wholesale Catalog
+            </span>
+            <h2 className="font-display text-3xl font-extrabold text-[#152423] tracking-tight">
+              Featured Products &amp; Wholesale Solutions
+            </h2>
+            <p className="text-sm text-stone-600">
+              Indicative commercial catalog pricing in AUD (excluding freight &amp; local taxes). Final volume pricing and lead times are confirmed on quote.
+            </p>
+          </div>
+          <Link
+            href="/catalog"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#114C4A] hover:underline shrink-0"
+          >
+            <span>Explore All Products</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
           {featuredProducts.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
         </div>
       </section>
 
-      {/* 6. AUSTRALIAN SUPPLY CHAIN & NATIONWIDE FREIGHT LOGISTICS */}
-      <section className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="glass-panel p-8 sm:p-12 rounded-3xl border border-stone-200/80 space-y-8">
-          <div className="max-w-3xl space-y-2">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#114C4A]">
-              National Freight Infrastructure
+      {/* 06 · INDUSTRIES SERVED */}
+      <section id="industries" className="max-w-[1320px] mx-auto px-5 sm:px-8 lg:px-10 w-full space-y-8">
+        <div className="max-w-2xl space-y-2">
+          <span className="text-xs font-bold uppercase tracking-widest text-[#2C797F]">
+            Commercial Sectors
+          </span>
+          <h2 className="font-display text-3xl font-extrabold text-[#152423] tracking-tight">
+            Solutions for commercial buyers
+          </h2>
+          <p className="text-base text-stone-600">
+            Tailored material specifications, pack sizes, and bulk order support for diverse commercial supply chains.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
+          {industries.map((ind) => {
+            const Icon = ind.icon;
+            return (
+              <div
+                key={ind.title}
+                className="bg-white p-5 rounded-2xl border border-stone-200/90 space-y-2.5"
+              >
+                <div className="w-9 h-9 rounded-lg bg-[#F4F8F7] text-[#114C4A] flex items-center justify-center">
+                  <Icon className="w-4 h-4" />
+                </div>
+                <h3 className="font-display text-base font-bold text-stone-900">
+                  {ind.title}
+                </h3>
+                <p className="text-sm text-stone-600 leading-relaxed">
+                  {ind.description}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 07 · QUALITY DOCUMENTATION & GLOBAL SUPPLY CAPABILITIES */}
+      <section id="quality" className="max-w-[1320px] mx-auto px-5 sm:px-8 lg:px-10 w-full space-y-10">
+        {/* Quality & Sustainability Documentation */}
+        <div className="bg-white rounded-2xl border border-stone-200/90 p-7 sm:p-10 space-y-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-stone-100 pb-6">
+            <div className="max-w-2xl space-y-2">
+              <span className="text-xs font-bold uppercase tracking-widest text-[#2C797F]">
+                Quality &amp; Sustainability
+              </span>
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#152423]">
+                Materials, Quality &amp; Documentation
+              </h2>
+              <p className="text-sm sm:text-base text-stone-600 leading-relaxed">
+                Technical data sheets, material declarations, and test documentation are provided alongside commercial quotations to support buyer compliance reviews.
+              </p>
+            </div>
+            <Link
+              href="/#quote"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#114C4A] hover:underline shrink-0"
+            >
+              <FileText className="w-4 h-4" />
+              <span>Request Technical Documentation</span>
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="p-5 rounded-xl bg-[#F4F8F7] border border-stone-200/70 space-y-2">
+              <div className="flex items-center gap-2 text-[#114C4A] font-semibold text-sm">
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                <span>Compostability Standards</span>
+              </div>
+              <p className="text-sm text-stone-600 leading-relaxed">
+                Selected biopolymer and molded-fibre lines align with AS 5810 home compostable and AS 4736 commercial composting specifications.
+              </p>
+            </div>
+
+            <div className="p-5 rounded-xl bg-[#F4F8F7] border border-stone-200/70 space-y-2">
+              <div className="flex items-center gap-2 text-[#114C4A] font-semibold text-sm">
+                <Layers className="w-4 h-4 shrink-0" />
+                <span>Responsible Forestry &amp; Fibres</span>
+              </div>
+              <p className="text-sm text-stone-600 leading-relaxed">
+                Natural bast fibres, agricultural palm sheaths, and FSC-sourced bamboo inputs selected for renewability and structural performance.
+              </p>
+            </div>
+
+            <div className="p-5 rounded-xl bg-[#F4F8F7] border border-stone-200/70 space-y-2">
+              <div className="flex items-center gap-2 text-[#114C4A] font-semibold text-sm">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>Food-Contact &amp; PFAS-Free</span>
+              </div>
+              <p className="text-sm text-stone-600 leading-relaxed">
+                Food-service tableware and wraps manufactured without intentionally added PFAS or petrochemical plasticizers, with spec sheets available per SKU.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Sourcing, Supply & Distribution */}
+        <div id="supply" className="bg-white rounded-2xl border border-stone-200/90 p-7 sm:p-10 space-y-8">
+          <div className="max-w-2xl space-y-2">
+            <span className="text-xs font-bold uppercase tracking-widest text-[#2C797F]">
+              Operating Model
             </span>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1F2937]">
-              Direct Port-to-Warehouse Logistics Across Australia
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#152423]">
+              Sourcing, Supply &amp; Distribution
             </h2>
-            <p className="text-stone-600 text-xs sm:text-sm leading-relaxed">
-              Every shipment is palletized to Australian logistics standards with high-clearance loading dock coordination. Synchronized with StarTrack, Toll, and Australia Post B2B carrier manifests.
+            <p className="text-sm sm:text-base text-stone-600 leading-relaxed">
+              Structured to support international commercial buyers as well as regional wholesale distribution across Australia and the wider APAC region.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div className="p-5 rounded-2xl bg-white border border-stone-200 shadow-sm space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-emerald-100 text-[#114C4A] flex items-center justify-center font-bold">
-                NSW
-              </div>
-              <strong className="block text-sm font-bold text-stone-900">Sydney Central Terminal</strong>
-              <p className="text-xs text-stone-500 leading-relaxed">
-                Port Botany direct container deconsolidation. Express pallet freight to Greater Sydney, Newcastle & Wollongong.
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="p-6 rounded-xl border border-stone-200 space-y-2.5">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#2C797F]">
+                01 · Manufacturing
+              </span>
+              <h3 className="font-display text-lg font-bold text-stone-900">
+                Production Partnerships
+              </h3>
+              <p className="text-sm text-stone-600 leading-relaxed">
+                Coordinated manufacturing capacity for custom-branded bags, molded palm leaf dinnerware, and bamboo food-service lines with pre-shipment quality inspection.
               </p>
             </div>
 
-            <div className="p-5 rounded-2xl bg-white border border-stone-200 shadow-sm space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-emerald-100 text-[#114C4A] flex items-center justify-center font-bold">
-                VIC
-              </div>
-              <strong className="block text-sm font-bold text-stone-900">Melbourne Hub</strong>
-              <p className="text-xs text-stone-500 leading-relaxed">
-                Port of Melbourne intermodal connection servicing Victoria, Geelong, and direct rail link to Adelaide (SA).
+            <div className="p-6 rounded-xl border border-stone-200 space-y-2.5">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#2C797F]">
+                02 · Sourcing
+              </span>
+              <h3 className="font-display text-lg font-bold text-stone-900">
+                Material &amp; Supplier Coordination
+              </h3>
+              <p className="text-sm text-stone-600 leading-relaxed">
+                Consolidated sourcing across natural fibre mills and specialist converters so commercial buyers manage one accountable supply partner.
               </p>
             </div>
 
-            <div className="p-5 rounded-2xl bg-white border border-stone-200 shadow-sm space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-emerald-100 text-[#114C4A] flex items-center justify-center font-bold">
-                QLD
-              </div>
-              <strong className="block text-sm font-bold text-stone-900">Brisbane Logistics Center</strong>
-              <p className="text-xs text-stone-500 leading-relaxed">
-                Port of Brisbane distribution hub servicing South East Queensland, Gold Coast, Sunshine Coast, and regional QLD.
-              </p>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-white border border-stone-200 shadow-sm space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-emerald-100 text-[#114C4A] flex items-center justify-center font-bold">
-                WA
-              </div>
-              <strong className="block text-sm font-bold text-stone-900">Perth & Regional</strong>
-              <p className="text-xs text-stone-500 leading-relaxed">
-                Fremantle maritime dispatch and direct road express servicing Western Australia commercial food & wine enterprises.
+            <div className="p-6 rounded-xl border border-stone-200 space-y-2.5">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#2C797F]">
+                03 · Distribution
+              </span>
+              <h3 className="font-display text-lg font-bold text-stone-900">
+                Global &amp; Regional Delivery
+              </h3>
+              <p className="text-sm text-stone-600 leading-relaxed">
+                Flexible FOB, CIF, and port-to-warehouse delivery options coordinated per destination market, including dedicated support for Australian commercial buyers.
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 7. ENTERPRISE PARTNERSHIP CTA BANNER */}
-      <section className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="p-10 sm:p-14 rounded-3xl bg-gradient-to-tr from-[#114C4A] to-[#0C3E3B] text-white flex flex-col md:flex-row md:items-center justify-between gap-8 shadow-2xl relative overflow-hidden">
-          <div className="space-y-3 relative z-10 max-w-xl">
+      {/* 08 · FINAL CONVERSION / BUSINESS QUOTE SECTION */}
+      <section id="quote" className="max-w-[1320px] mx-auto px-5 sm:px-8 lg:px-10 w-full">
+        <div className="p-8 sm:p-12 lg:p-14 rounded-3xl bg-gradient-to-tr from-[#114C4A] to-[#0C3E3B] text-white flex flex-col lg:flex-row lg:items-center justify-between gap-8 shadow-xl">
+          <div className="space-y-3 max-w-2xl">
             <span className="text-xs font-bold uppercase tracking-widest text-[#86EFAC]">
-              Verified B2B Procurement
+              Commercial Enquiries &amp; RFQ
             </span>
-            <h2 className="font-display text-3xl sm:text-4xl font-black text-white tracking-tight">
-              Ready to Upgrade Your Enterprise Packaging?
+            <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+              Let&apos;s Build Your Supply Solution.
             </h2>
-            <p className="text-stone-200 text-xs sm:text-sm leading-relaxed">
-              Open an Australian wholesale buyer account today. Enjoy Net-30 credit invoicing, direct factory bulk pricing tiers, and customized vector printing.
+            <p className="text-stone-200 text-sm sm:text-base leading-relaxed">
+              Tell us about your product requirements, target volumes and destination market. Our team can help you explore suitable materials, manufacturing options and wholesale supply arrangements.
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 relative z-10 shrink-0">
-            <Link href="/register">
-              <Button variant="accent" size="lg" className="w-full text-xs font-bold shadow-lg">
-                <span>Apply for Wholesale Account</span>
-                <ArrowRight className="w-4 h-4 ml-1" />
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 shrink-0">
+            <Link href="/checkout/configure">
+              <Button variant="accent" size="lg" className="w-full sm:w-auto text-sm font-semibold px-6">
+                <span>Request a Business Quote</span>
+                <ArrowRight className="w-4 h-4 ml-1.5" />
               </Button>
             </Link>
             <Link href="/catalog">
-              <Button variant="outline" size="lg" className="w-full text-xs font-semibold text-white border-white/40 hover:bg-white/10">
-                <span>View Products</span>
+              <Button
+                variant="outline"
+                size="lg"
+                className="w-full sm:w-auto text-sm font-semibold text-white border-white/40 hover:bg-white/10 px-6"
+              >
+                <span>Explore Products</span>
               </Button>
+            </Link>
+            <Link
+              href="/register"
+              className="text-center text-sm font-medium text-[#86EFAC] hover:underline px-2 py-2"
+            >
+              Register B2B Account →
             </Link>
           </div>
         </div>

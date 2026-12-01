@@ -50,6 +50,22 @@ h1, h2, h3, h4, .font-display {
   font-family: var(--font-display);
 }
 
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #2C797F;
+  outline-offset: 2px;
+}
+
+/* Enterprise Solid & Glass Surfaces */
+.enterprise-surface {
+  background: #ffffff;
+  border: 1px solid rgba(17, 76, 74, 0.12);
+  box-shadow: 0 8px 24px -12px rgba(17, 76, 74, 0.08);
+}
+
 /* Glassmorphism Classes */
 .glass-panel {
   background: rgba(255, 255, 255, 0.75);
