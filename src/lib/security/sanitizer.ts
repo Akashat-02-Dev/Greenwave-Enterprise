@@ -46,7 +46,25 @@ const SQL_INJECTION_PATTERNS: Array<{ name: string; regex: RegExp }> = [
     name: "Null Byte Injection",
     regex: /%00|\\x00|\\0/,
   },
+  {
+    name: "PostgreSQL Dollar-Quoting or File/Copy Abuse",
+    regex: /\$\$|\b(?:pg_read_file|pg_ls_dir|lo_import|lo_export|pg_terminate_backend)\b|\bcopy\b[\s\S]*\b(?:from|to)\b/i,
+  },
 ];
+
+function decodeIteratively(value: string, maxPasses: number = 3): string {
+  let current = value;
+  for (let i = 0; i < maxPasses; i++) {
+    try {
+      const next = decodeURIComponent(current);
+      if (next === current) break;
+      current = next;
+    } catch {
+      break;
+    }
+  }
+  return current;
+}
 
 // Whitelist of valid catalog categories
 export const ALLOWED_CATEGORIES = new Set([
@@ -94,15 +112,12 @@ export const ALLOWED_SORT_OPTIONS = new Set([
 export function containsSqlInjection(value: string): boolean {
   if (!value || typeof value !== "string") return false;
 
-  // Normalize string for evaluation (decode URL encodings if present)
-  let normalized = value;
-  try {
-    normalized = decodeURIComponent(value);
-  } catch {
-    // Keep raw string if URI decode fails
-  }
+  // Iteratively decode to defeat double/triple URL-encoding bypasses
+  const normalized = decodeIteratively(value);
 
-  return SQL_INJECTION_PATTERNS.some((pattern) => pattern.regex.test(normalized));
+  return SQL_INJECTION_PATTERNS.some(
+    (pattern) => pattern.regex.test(value) || pattern.regex.test(normalized)
+  );
 }
 
 /**
@@ -111,16 +126,11 @@ export function containsSqlInjection(value: string): boolean {
 export function detectSqlThreats(value: string): string[] {
   if (!value || typeof value !== "string") return [];
 
-  let normalized = value;
-  try {
-    normalized = decodeURIComponent(value);
-  } catch {
-    // Keep raw
-  }
+  const normalized = decodeIteratively(value);
 
   const detected: string[] = [];
   for (const pattern of SQL_INJECTION_PATTERNS) {
-    if (pattern.regex.test(normalized)) {
+    if (pattern.regex.test(value) || pattern.regex.test(normalized)) {
       detected.push(pattern.name);
     }
   }
@@ -149,6 +159,15 @@ export function sanitizeSearchInput(input: string, maxLength: number = 80): stri
   sanitized = sanitized.replace(/[%_]/g, (match) => `\\${match}`);
 
   return sanitized.trim();
+}
+
+/**
+ * Strips PostgREST filter operator syntax characters (comma, parens, colon, asterisk)
+ * so user search text cannot alter `.or()` / `.filter()` clauses.
+ */
+export function sanitizePostgrestFilterValue(input: string, maxLength: number = 80): string {
+  const base = sanitizeSearchInput(input, maxLength);
+  return base.replace(/[(),:*]/g, " ").replace(/\s+/g, " ").trim();
 }
 
 /**
@@ -210,13 +229,15 @@ export function validateCatalogParams(searchParams: URLSearchParams): ValidatedC
     }
   }
 
-  // 3. Numeric bounds validation for page and limit
-  const parsedPage = parseInt(rawPage, 10);
+  // 3. Strict integer bounds validation for page and limit
+  const trimmedPage = rawPage.trim();
+  const parsedPage = /^\d+$/.test(trimmedPage) ? Number(trimmedPage) : NaN;
   if (isNaN(parsedPage) || parsedPage < 1 || parsedPage > 1000) {
     violations.push("Page parameter must be an integer between 1 and 1000");
   }
 
-  const parsedLimit = parseInt(rawLimit, 10);
+  const trimmedLimit = rawLimit.trim();
+  const parsedLimit = /^\d+$/.test(trimmedLimit) ? Number(trimmedLimit) : NaN;
   if (isNaN(parsedLimit) || parsedLimit < 1 || parsedLimit > 50) {
     violations.push("Limit parameter must be an integer between 1 and 50");
   }

@@ -1,5 +1,25 @@
-export type UserRole = 'buyer' | 'admin';
+export type UserRole =
+  | 'buyer'
+  | 'supplier'
+  | 'manufacturer'
+  | 'distributor'
+  | 'sales_manager'
+  | 'operations_manager'
+  | 'admin'
+  | 'super_admin';
+
 export type BuyerApprovalStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
+
+export interface Company {
+  id: string;
+  name: string;
+  company_type: 'buyer' | 'supplier' | 'manufacturer' | 'distributor' | 'internal';
+  country_code: string;
+  iso_currency: string;
+  tax_id: string | null;
+  verification_status: BuyerApprovalStatus;
+  created_at: string;
+}
 
 export type ProductCategory = 
   | 'sustainable_bags' 

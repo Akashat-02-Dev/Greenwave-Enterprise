@@ -1,41 +1,17 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { Profile, UserRole, BuyerApprovalStatus } from "@/types/database";
-import { MOCK_BUYER_PROFILE, MOCK_PENDING_BUYER_PROFILE, MOCK_ADMIN_PROFILE } from "@/lib/mockData";
-import { containsSqlInjection, sanitizeHtml } from "@/lib/security/sanitizer";
-import { bruteForceProtector } from "@/lib/security/bruteForceProtection";
+import { containsSqlInjection } from "@/lib/security/sanitizer";
 import { securityLogger } from "@/lib/security/auditLogger";
 import { globalBloomFilter, BloomSearchResult } from "@/lib/security/bloomFilter";
 
 export interface StoredUser {
   id: string;
   email: string;
-  password: string; // Used for local verification
   role: UserRole;
   profile: Profile;
-  securityPin?: string;
 }
-
-// Default seeded enterprise accounts
-export const DEFAULT_ACCOUNTS = {
-  buyer: {
-    email: "procurement@sydneyecohospitality.com.au",
-    password: "Buyer@EcoSydney2026!",
-    profile: MOCK_BUYER_PROFILE,
-  },
-  pendingBuyer: {
-    email: "procurement@melbournecatering.com.au",
-    password: "Buyer@Melbourne2026!",
-    profile: MOCK_PENDING_BUYER_PROFILE,
-  },
-  admin: {
-    email: "admin@greenwaveenterprise.com.au",
-    password: "Admin@Greenwave2026!",
-    securityPin: "GW-8821",
-    profile: MOCK_ADMIN_PROFILE,
-  },
-};
 
 interface RegisterBuyerData {
   username?: string;
@@ -60,160 +36,119 @@ interface AuthContextType {
   isApprovedBuyer: boolean;
   isPendingBuyer: boolean;
   loginBuyer: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
-  loginAdmin: (email: string, password: string, securityPin?: string) => Promise<{ success: boolean; error?: string }>;
+  loginAdmin: (
+    email: string,
+    password: string,
+    securityPin?: string
+  ) => Promise<{ success: boolean; error?: string }>;
   registerBuyer: (data: RegisterBuyerData) => Promise<{ success: boolean; error?: string }>;
   checkUsernameWithBloom: (username: string) => BloomSearchResult;
-  updateUserApprovalStatus: (userId: string, newStatus: BuyerApprovalStatus) => void;
+  updateUserApprovalStatus: (userId: string, newStatus: BuyerApprovalStatus) => Promise<void>;
   getAllRegisteredBuyers: () => StoredUser[];
+  refreshRegisteredBuyers: () => Promise<StoredUser[]>;
   isInitialized: boolean;
-  logout: (redirectTo?: string) => void;
+  logout: (redirectTo?: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const COOKIE_ROLE_KEY = "greenwave_role";
-const COOKIE_USER_KEY = "greenwave_user_id";
-
-function setAuthCookies(role: UserRole, userId: string) {
-  if (typeof document !== "undefined") {
-    document.cookie = `${COOKIE_ROLE_KEY}=${role}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
-    document.cookie = `${COOKIE_USER_KEY}=${userId}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
-  }
-}
-
-function clearAuthCookies() {
-  if (typeof document !== "undefined") {
-    document.cookie = `${COOKIE_ROLE_KEY}=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`;
-    document.cookie = `${COOKIE_USER_KEY}=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`;
-  }
-}
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [cachedBuyers, setCachedBuyers] = useState<StoredUser[]>([]);
   const [isInitialized, setIsInitialized] = useState<boolean>(false);
 
-  // Initialize stored users and restore active session
+  // Hydrate authenticated session exclusively from server-verified HttpOnly cookie
   useEffect(() => {
-    try {
-      const storedUsersRaw = localStorage.getItem("greenwave_users_db");
-      let usersDb: StoredUser[] = storedUsersRaw ? JSON.parse(storedUsersRaw) : [];
+    let active = true;
 
-      const hasAdmin = usersDb.some((u) => u.email === DEFAULT_ACCOUNTS.admin.email);
-      const hasBuyer = usersDb.some((u) => u.email === DEFAULT_ACCOUNTS.buyer.email);
-      const hasPendingBuyer = usersDb.some((u) => u.email === DEFAULT_ACCOUNTS.pendingBuyer.email);
+    async function hydrateSession() {
+      try {
+        // Remove any legacy insecure client-side user storage if present
+        if (typeof window !== "undefined") {
+          localStorage.removeItem("greenwave_users_db");
+          localStorage.removeItem("greenwave_active_user");
+        }
 
-      if (!hasAdmin) {
-        usersDb.push({
-          id: DEFAULT_ACCOUNTS.admin.profile.id,
-          email: DEFAULT_ACCOUNTS.admin.email,
-          password: DEFAULT_ACCOUNTS.admin.password,
-          role: "admin",
-          securityPin: DEFAULT_ACCOUNTS.admin.securityPin,
-          profile: DEFAULT_ACCOUNTS.admin.profile,
+        const res = await fetch("/api/auth/session", {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
         });
-      }
-
-      if (!hasBuyer) {
-        usersDb.push({
-          id: DEFAULT_ACCOUNTS.buyer.profile.id,
-          email: DEFAULT_ACCOUNTS.buyer.email,
-          password: DEFAULT_ACCOUNTS.buyer.password,
-          role: "buyer",
-          profile: DEFAULT_ACCOUNTS.buyer.profile,
-        });
-      }
-
-      if (!hasPendingBuyer) {
-        usersDb.push({
-          id: DEFAULT_ACCOUNTS.pendingBuyer.profile.id,
-          email: DEFAULT_ACCOUNTS.pendingBuyer.email,
-          password: DEFAULT_ACCOUNTS.pendingBuyer.password,
-          role: "buyer",
-          profile: DEFAULT_ACCOUNTS.pendingBuyer.profile,
-        });
-      }
-
-      localStorage.setItem("greenwave_users_db", JSON.stringify(usersDb));
-
-      // Seed global Bloom Filter with all usernames for instant O(k) lookups
-      const allHandles = usersDb
-        .map((u) => u.profile.username || u.email.split("@")[0])
-        .filter(Boolean);
-      globalBloomFilter.seed(allHandles);
-
-      // Restore active session
-      const activeSessionRaw = localStorage.getItem("greenwave_active_user");
-      if (activeSessionRaw) {
-        const activeProfile: Profile = JSON.parse(activeSessionRaw);
-        setProfile(activeProfile);
-        setAuthCookies(activeProfile.role, activeProfile.id);
-      } else {
-        const cookies = document.cookie.split(";").reduce((acc, c) => {
-          const [key, val] = c.trim().split("=");
-          acc[key] = val;
-          return acc;
-        }, {} as Record<string, string>);
-
-        if (cookies[COOKIE_ROLE_KEY] === "admin") {
-          setProfile(DEFAULT_ACCOUNTS.admin.profile);
-        } else if (cookies[COOKIE_ROLE_KEY] === "buyer") {
-          setProfile(DEFAULT_ACCOUNTS.buyer.profile);
+        if (res.ok) {
+          const data = await res.json();
+          if (active && data.authenticated && data.profile) {
+            setProfile(data.profile as Profile);
+          }
+        }
+      } catch (e) {
+        console.error("Session hydration error:", e);
+      } finally {
+        if (active) {
+          setIsInitialized(true);
         }
       }
-    } catch (e) {
-      console.error("Auth initialization error:", e);
-    } finally {
-      setIsInitialized(true);
     }
+
+    hydrateSession();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const getAllRegisteredBuyers = (): StoredUser[] => {
+  const refreshRegisteredBuyers = useCallback(async (): Promise<StoredUser[]> => {
     try {
-      const storedUsersRaw = localStorage.getItem("greenwave_users_db");
-      const usersDb: StoredUser[] = storedUsersRaw ? JSON.parse(storedUsersRaw) : [];
-      return usersDb.filter((u) => u.role === "buyer");
+      const res = await fetch("/api/admin/users", {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (!res.ok) return [];
+      const data = await res.json();
+      if (data.success && Array.isArray(data.buyers)) {
+        setCachedBuyers(data.buyers as StoredUser[]);
+        return data.buyers as StoredUser[];
+      }
+      return [];
     } catch {
       return [];
     }
-  };
+  }, []);
 
-  const updateUserApprovalStatus = (userId: string, newStatus: BuyerApprovalStatus) => {
-    try {
-      const storedUsersRaw = localStorage.getItem("greenwave_users_db");
-      let usersDb: StoredUser[] = storedUsersRaw ? JSON.parse(storedUsersRaw) : [];
-      
-      usersDb = usersDb.map((u) => {
-        if (u.id === userId) {
-          const updatedProfile: Profile = {
-            ...u.profile,
-            approval_status: newStatus,
-          };
-          return {
-            ...u,
-            profile: updatedProfile,
-          };
+  const getAllRegisteredBuyers = useCallback((): StoredUser[] => {
+    return cachedBuyers;
+  }, [cachedBuyers]);
+
+  const updateUserApprovalStatus = useCallback(
+    async (userId: string, newStatus: BuyerApprovalStatus): Promise<void> => {
+      try {
+        const res = await fetch("/api/admin/users", {
+          method: "PATCH",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId, status: newStatus }),
+        });
+
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.success && data.buyer) {
+          setCachedBuyers((prev) =>
+            prev.map((b) => (b.id === userId ? (data.buyer as StoredUser) : b))
+          );
         }
-        return u;
-      });
-
-      localStorage.setItem("greenwave_users_db", JSON.stringify(usersDb));
-
-      // If active user is this user, update active user state
-      if (profile && profile.id === userId) {
-        const updatedProfile = { ...profile, approval_status: newStatus };
-        setProfile(updatedProfile);
-        localStorage.setItem("greenwave_active_user", JSON.stringify(updatedProfile));
+      } catch (e) {
+        console.error("Error updating approval status:", e);
       }
-    } catch (e) {
-      console.error("Error updating approval status:", e);
-    }
-  };
+    },
+    []
+  );
 
-  const loginBuyer = async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
+  const loginBuyer = async (
+    email: string,
+    password: string
+  ): Promise<{ success: boolean; error?: string }> => {
     const cleanEmail = email.trim().toLowerCase();
     const cleanPassword = password.trim();
 
-    // 1. SQL Injection & Malicious Pattern Detection
     if (containsSqlInjection(cleanEmail) || containsSqlInjection(cleanPassword)) {
       securityLogger.log({
         type: "SQL_INJECTION_BLOCKED",
@@ -225,82 +160,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       return {
         success: false,
-        error: "Security Exception: Malicious SQL syntax or illegal characters detected in authentication credentials.",
+        error:
+          "Security Exception: Malicious SQL syntax or illegal characters detected in authentication credentials.",
       };
     }
 
-    // 2. Brute Force Protection & Temporary Lockout Check
-    const lockoutStatus = bruteForceProtector.isLockedOut(cleanEmail);
-    if (lockoutStatus.locked) {
-      securityLogger.log({
-        type: "BRUTE_FORCE_LOCKOUT",
-        severity: "high",
-        ip: "client-auth-layer",
-        path: "/login",
+    try {
+      const res = await fetch("/api/auth/login", {
         method: "POST",
-        description: `Blocked login attempt for locked account: ${cleanEmail}. Lockout remaining: ${lockoutStatus.remainingSeconds}s`,
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: cleanEmail, password: cleanPassword }),
       });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return {
+          success: false,
+          error: data.error || "Invalid corporate email or password.",
+        };
+      }
+      setProfile(data.profile as Profile);
+      return { success: true };
+    } catch {
       return {
         success: false,
-        error: `Account temporarily locked due to excessive failed attempts. Please retry in ${lockoutStatus.remainingSeconds} seconds.`,
+        error: "Unable to reach authentication server. Please retry.",
       };
     }
-
-    const storedUsersRaw = localStorage.getItem("greenwave_users_db");
-    const usersDb: StoredUser[] = storedUsersRaw ? JSON.parse(storedUsersRaw) : [];
-
-    const user = usersDb.find((u) => u.email.toLowerCase() === cleanEmail);
-
-    if (!user) {
-      const attempt = bruteForceProtector.recordFailedAttempt(cleanEmail);
-      securityLogger.log({
-        type: "AUTH_FAILURE",
-        severity: "medium",
-        ip: "client-auth-layer",
-        path: "/login",
-        method: "POST",
-        description: `Failed login attempt: Account not found for ${cleanEmail}. Remaining attempts: ${attempt.attemptsRemaining}`,
-      });
-      return {
-        success: false,
-        error: attempt.locked
-          ? `Account locked due to consecutive failures. Please retry in ${attempt.remainingSeconds}s.`
-          : `No verified Australian B2B account found with this corporate email. (${attempt.attemptsRemaining} attempts remaining)`,
-      };
-    }
-
-    if (user.role !== "buyer") {
-      return {
-        success: false,
-        error: "This account has Administrator privileges. Please use the Greenwave Staff Security Gateway at /admin/login.",
-      };
-    }
-
-    if (user.password !== cleanPassword) {
-      const attempt = bruteForceProtector.recordFailedAttempt(cleanEmail);
-      securityLogger.log({
-        type: "AUTH_FAILURE",
-        severity: "medium",
-        ip: "client-auth-layer",
-        path: "/login",
-        method: "POST",
-        description: `Invalid password attempt for ${cleanEmail}. Remaining attempts: ${attempt.attemptsRemaining}`,
-      });
-      return {
-        success: false,
-        error: attempt.locked
-          ? `Account locked due to consecutive failures. Please retry in ${attempt.remainingSeconds}s.`
-          : `Invalid password. Please check your credentials. (${attempt.attemptsRemaining} attempts remaining)`,
-      };
-    }
-
-    // Success: Clear failed attempts and establish session
-    bruteForceProtector.recordSuccessfulAttempt(cleanEmail);
-    setProfile(user.profile);
-    localStorage.setItem("greenwave_active_user", JSON.stringify(user.profile));
-    setAuthCookies("buyer", user.id);
-
-    return { success: true };
   };
 
   const loginAdmin = async (
@@ -310,10 +196,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   ): Promise<{ success: boolean; error?: string }> => {
     const cleanEmail = email.trim().toLowerCase();
     const cleanPassword = password.trim();
-    const cleanPin = securityPin?.trim();
+    const cleanPin = securityPin?.trim() || "";
 
-    // 1. SQL Injection & Malicious Pattern Detection
-    if (containsSqlInjection(cleanEmail) || containsSqlInjection(cleanPassword) || (cleanPin && containsSqlInjection(cleanPin))) {
+    if (
+      containsSqlInjection(cleanEmail) ||
+      containsSqlInjection(cleanPassword) ||
+      (cleanPin && containsSqlInjection(cleanPin))
+    ) {
       securityLogger.log({
         type: "SQL_INJECTION_BLOCKED",
         severity: "critical",
@@ -328,88 +217,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
     }
 
-    // 2. Admin Brute Force Protection
-    const lockoutStatus = bruteForceProtector.isLockedOut(`admin_${cleanEmail}`);
-    if (lockoutStatus.locked) {
-      securityLogger.log({
-        type: "BRUTE_FORCE_LOCKOUT",
-        severity: "high",
-        ip: "client-auth-layer",
-        path: "/admin/login",
+    try {
+      const res = await fetch("/api/auth/admin-login", {
         method: "POST",
-        description: `Staff Gateway locked for ${cleanEmail}. Lockout remaining: ${lockoutStatus.remainingSeconds}s`,
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: cleanEmail,
+          password: cleanPassword,
+          securityPin: cleanPin,
+        }),
       });
+      if (res.status === 404) {
+        return {
+          success: false,
+          error: "Administrative session gate expired. Re-open with a valid access key.",
+        };
+      }
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return {
+          success: false,
+          error: data.error || "Administrative authentication failed.",
+        };
+      }
+      setProfile(data.profile as Profile);
+      return { success: true };
+    } catch {
       return {
         success: false,
-        error: `Administrative gateway locked due to repeated failed authentications. Try again in ${lockoutStatus.remainingSeconds} seconds.`,
+        error: "Unable to reach administrative authentication gateway.",
       };
     }
-
-    const storedUsersRaw = localStorage.getItem("greenwave_users_db");
-    const usersDb: StoredUser[] = storedUsersRaw ? JSON.parse(storedUsersRaw) : [];
-
-    const user = usersDb.find((u) => u.email.toLowerCase() === cleanEmail);
-
-    if (!user) {
-      const attempt = bruteForceProtector.recordFailedAttempt(`admin_${cleanEmail}`);
-      securityLogger.log({
-        type: "UNAUTHORIZED_ADMIN_ATTEMPT",
-        severity: "high",
-        ip: "client-auth-layer",
-        path: "/admin/login",
-        method: "POST",
-        description: `Unauthorized staff identity attempt: ${cleanEmail}`,
-      });
-      return {
-        success: false,
-        error: "Unauthorized staff identity. Access is restricted to authorized operations directors.",
-      };
-    }
-
-    if (user.role !== "admin") {
-      return {
-        success: false,
-        error: "Access Denied: Standard B2B Buyer accounts cannot access the administrative command center.",
-      };
-    }
-
-    if (user.password !== cleanPassword) {
-      const attempt = bruteForceProtector.recordFailedAttempt(`admin_${cleanEmail}`);
-      securityLogger.log({
-        type: "AUTH_FAILURE",
-        severity: "high",
-        ip: "client-auth-layer",
-        path: "/admin/login",
-        method: "POST",
-        description: `Invalid admin password for ${cleanEmail}. Attempts left: ${attempt.attemptsRemaining}`,
-      });
-      return {
-        success: false,
-        error: attempt.locked
-          ? `Administrative gateway locked. Please retry in ${attempt.remainingSeconds}s.`
-          : `Authentication failed: Invalid administrator security passphrase. (${attempt.attemptsRemaining} attempts left)`,
-      };
-    }
-
-    if (user.securityPin && cleanPin && user.securityPin !== cleanPin) {
-      const attempt = bruteForceProtector.recordFailedAttempt(`admin_${cleanEmail}`);
-      return {
-        success: false,
-        error: `Two-Factor Verification Failed: Security PIN mismatch. (${attempt.attemptsRemaining} attempts left)`,
-      };
-    }
-
-    // Success
-    bruteForceProtector.recordSuccessfulAttempt(`admin_${cleanEmail}`);
-    setProfile(user.profile);
-    localStorage.setItem("greenwave_active_user", JSON.stringify(user.profile));
-    setAuthCookies("admin", user.id);
-
-    return { success: true };
   };
 
-  const registerBuyer = async (data: RegisterBuyerData): Promise<{ success: boolean; error?: string }> => {
-    // 1. SQL Injection & Malicious Input Validation
+  const registerBuyer = async (
+    data: RegisterBuyerData
+  ): Promise<{ success: boolean; error?: string }> => {
     if (
       containsSqlInjection(data.company_name) ||
       containsSqlInjection(data.contact_name) ||
@@ -431,127 +275,62 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
     }
 
-    const cleanEmail = data.email.trim().toLowerCase();
-    const cleanAbn = data.abn.replace(/\s+/g, "");
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) {
+        return {
+          success: false,
+          error: result.error || "Registration failed.",
+        };
+      }
 
-    // 2. Validate and Check Username Uniqueness using Bloom Search Algorithm
-    let chosenUsername = data.username ? globalBloomFilter.normalize(data.username) : "";
-    if (!chosenUsername) {
-      // Derive clean handle from email or company name
-      chosenUsername = cleanEmail.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 20);
-    }
-
-    if (chosenUsername.length < 3 || !/^[a-zA-Z0-9_.-]+$/.test(chosenUsername)) {
+      if (result.profile?.username) {
+        globalBloomFilter.add(result.profile.username);
+      }
+      setProfile(result.profile as Profile);
+      return { success: true };
+    } catch {
       return {
         success: false,
-        error: "Username must be 3-30 characters long and can only contain letters, numbers, underscores, and dots.",
+        error: "Unable to complete registration. Please retry.",
       };
     }
-
-    const storedUsersRaw = localStorage.getItem("greenwave_users_db");
-    const usersDb: StoredUser[] = storedUsersRaw ? JSON.parse(storedUsersRaw) : [];
-
-    // Exact lookup callback for Bloom filter false-positive verification
-    const exactLookup = (user: string): boolean => {
-      return usersDb.some((u) => (u.profile.username || "").toLowerCase() === user);
-    };
-
-    const bloomCheck = globalBloomFilter.checkAvailability(chosenUsername, exactLookup);
-    if (!bloomCheck.available) {
-      return {
-        success: false,
-        error: `The username "@${chosenUsername}" is already reserved. Please select another distinctive handle for administrative management.`,
-      };
-    }
-
-    if (!/^\d{11}$/.test(cleanAbn)) {
-      return {
-        success: false,
-        error: "Invalid ABN format. Australian Business Numbers must contain exactly 11 numeric digits.",
-      };
-    }
-
-    if (data.password.length < 8) {
-      return {
-        success: false,
-        error: "Security requirement: Password must be at least 8 characters in length.",
-      };
-    }
-
-    if (usersDb.some((u) => u.email.toLowerCase() === cleanEmail)) {
-      return {
-        success: false,
-        error: "An enterprise account with this corporate email already exists. Please sign in.",
-      };
-    }
-
-    const formattedAbn = `${cleanAbn.slice(0, 2)} ${cleanAbn.slice(2, 5)} ${cleanAbn.slice(5, 8)} ${cleanAbn.slice(8, 11)}`;
-
-    // Newly registered buyers start as 'pending' approval with distinctive username
-    const newProfile: Profile = {
-      id: "buyer-" + Math.random().toString(36).substring(2, 9),
-      role: "buyer",
-      username: chosenUsername,
-      approval_status: "pending",
-      company_name: data.company_name.trim(),
-      contact_name: data.contact_name.trim(),
-      abn: formattedAbn,
-      created_at: new Date().toISOString(),
-    };
-
-    const newUser: StoredUser = {
-      id: newProfile.id,
-      email: cleanEmail,
-      password: data.password.trim(),
-      role: "buyer",
-      profile: newProfile,
-    };
-
-    usersDb.push(newUser);
-    localStorage.setItem("greenwave_users_db", JSON.stringify(usersDb));
-
-    // Add newly reserved handle to the Bloom Filter index
-    globalBloomFilter.add(chosenUsername);
-
-    // Auto-login newly registered buyer (with pending status)
-    setProfile(newProfile);
-    localStorage.setItem("greenwave_active_user", JSON.stringify(newProfile));
-    setAuthCookies("buyer", newProfile.id);
-
-    return { success: true };
   };
 
-  const logout = (redirectTo: string = "/") => {
+  const logout = async (redirectTo: string = "/") => {
     setProfile(null);
+    setCachedBuyers([]);
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+    } catch (e) {
+      console.error("Logout error:", e);
+    }
+
     if (typeof window !== "undefined") {
       try {
         localStorage.removeItem("greenwave_active_user");
+        localStorage.removeItem("greenwave_users_db");
         sessionStorage.clear();
       } catch (e) {
         console.error("Storage clear error on logout:", e);
       }
-    }
-    clearAuthCookies();
-    if (typeof window !== "undefined") {
       window.location.href = redirectTo;
     }
   };
 
   const checkUsernameWithBloom = (username: string): BloomSearchResult => {
-    const storedUsersRaw = typeof window !== "undefined" ? localStorage.getItem("greenwave_users_db") : null;
-    const usersDb: StoredUser[] = storedUsersRaw ? JSON.parse(storedUsersRaw) : [];
-
     const exactLookup = (cleanUser: string): boolean => {
-      const isTakenInDb = usersDb.some((u) => (u.profile.username || "").toLowerCase() === cleanUser);
-      const isTakenInDefaults = [
-        DEFAULT_ACCOUNTS.buyer.profile.username?.toLowerCase(),
-        DEFAULT_ACCOUNTS.pendingBuyer.profile.username?.toLowerCase(),
-        DEFAULT_ACCOUNTS.admin.profile.username?.toLowerCase(),
-        "admin",
-        "root",
-        "support",
-      ].includes(cleanUser);
-      return isTakenInDb || isTakenInDefaults;
+      const reserved = ["admin", "root", "support", "greenwave_admin", "sydney_eco", "melbourne_cater"];
+      return reserved.includes(cleanUser);
     };
 
     return globalBloomFilter.checkAvailability(username, exactLookup);
@@ -561,7 +340,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isAuthenticated = !!profile;
   const isAdmin = profile?.role === "admin";
   const isBuyer = profile?.role === "buyer";
-  const isApprovedBuyer = isBuyer && (profile?.approval_status === "approved" || !profile?.approval_status);
+  const isApprovedBuyer =
+    isBuyer && (profile?.approval_status === "approved" || !profile?.approval_status);
   const isPendingBuyer = isBuyer && profile?.approval_status === "pending";
 
   return (
@@ -581,6 +361,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         checkUsernameWithBloom,
         updateUserApprovalStatus,
         getAllRegisteredBuyers,
+        refreshRegisteredBuyers,
         logout,
       }}
     >

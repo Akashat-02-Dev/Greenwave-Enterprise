@@ -4,7 +4,7 @@
  * RFC 6585 rate-limit headers, and automatic garbage collection.
  */
 
-import { NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 
 export interface RateLimitConfig {
   maxRequests: number; // Maximum allowed requests within window
@@ -84,12 +84,11 @@ class RateLimiter {
     const now = Date.now();
     const windowMs = config.windowSeconds * 1000;
 
-    // Bypass rate limiting during static build prerendering and internal server generation
+    // Bypass rate limiting strictly during static build prerendering
     if (
       process.env.NEXT_PHASE === "phase-production-build" ||
       process.env.NEXT_PHASE?.includes("build") ||
-      process.env.NEXT_PRIVATE_BUILD_WORKER ||
-      (ip === "127.0.0.1" && !request.headers.get("x-forwarded-for") && !request.headers.get("x-real-ip"))
+      process.env.NEXT_PRIVATE_BUILD_WORKER
     ) {
       return {
         allowed: true,
@@ -139,6 +138,66 @@ class RateLimiter {
       retryAfter,
       ip,
     };
+  }
+
+  /**
+   * Distributed-ready rate limit check.
+   * Uses Upstash Redis REST pipeline when UPSTASH_REDIS_REST_URL & UPSTASH_REDIS_REST_TOKEN
+   * are configured; falls back seamlessly to the local sliding-window limiter.
+   */
+  public async checkDistributed(
+    request: NextRequest,
+    tierName: keyof typeof RATE_LIMIT_TIERS = "api",
+    customConfig?: RateLimitConfig
+  ): Promise<RateLimitResult> {
+    const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
+    const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+
+    if (!redisUrl || !redisToken || redisUrl.startsWith("replace-with-")) {
+      return this.check(request, tierName, customConfig);
+    }
+
+    const config = customConfig || RATE_LIMIT_TIERS[tierName] || RATE_LIMIT_TIERS.api;
+    const ip = this.getClientIp(request);
+    const nowSec = Math.floor(Date.now() / 1000);
+    const bucketWindow = Math.floor(nowSec / config.windowSeconds);
+    const key = `gw:rl:${String(tierName)}:${ip}:${bucketWindow}`;
+
+    try {
+      const res = await fetch(`${redisUrl.replace(/\/+$/, "")}/pipeline`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${redisToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify([
+          ["INCR", key],
+          ["EXPIRE", key, config.windowSeconds, "NX"],
+        ]),
+      });
+
+      if (!res.ok) {
+        return this.check(request, tierName, customConfig);
+      }
+
+      const data = (await res.json()) as Array<{ result?: number }>;
+      const count = Number(data?.[0]?.result ?? 1);
+      const allowed = count <= config.maxRequests;
+      const remaining = Math.max(0, config.maxRequests - count);
+      const resetTime = (bucketWindow + 1) * config.windowSeconds;
+      const retryAfter = allowed ? 0 : Math.max(1, resetTime - nowSec);
+
+      return {
+        allowed,
+        limit: config.maxRequests,
+        remaining,
+        resetTime,
+        retryAfter,
+        ip,
+      };
+    } catch {
+      return this.check(request, tierName, customConfig);
+    }
   }
 
   /**

@@ -4,8 +4,29 @@
  * and zero raw SQL concatenation to safeguard the database against SQL injection.
  */
 
-import { containsSqlInjection, sanitizeSearchInput } from "./sanitizer";
+import {
+  containsSqlInjection,
+  sanitizePostgrestFilterValue,
+  sanitizeSearchInput,
+} from "./sanitizer";
 import { securityLogger } from "./auditLogger";
+
+export const ALLOWED_TABLES = new Set([
+  "profiles",
+  "categories",
+  "materials",
+  "products",
+  "bulk_pricing_tiers",
+  "orders",
+  "order_items",
+]);
+
+export const ALLOWED_PRODUCT_SORT_COLUMNS = new Set([
+  "name",
+  "base_price",
+  "moq",
+  "created_at",
+]);
 
 export interface SafeQueryFilter {
   category?: string;
@@ -18,9 +39,12 @@ export interface SafeQueryFilter {
 }
 
 export class SafeDatabaseError extends Error {
-  constructor(message: string, public code: string = "SECURITY_VIOLATION") {
+  public code: string;
+
+  constructor(message: string, code: string = "SECURITY_VIOLATION") {
     super(message);
     this.name = "SafeDatabaseError";
+    this.code = code;
   }
 }
 
@@ -84,4 +108,41 @@ export function assertSafeIdentifier(id: string, name: string = "id"): string {
   }
 
   return id;
+}
+
+/**
+ * Validates table name against a strict schema allowlist.
+ */
+export function assertSafeTable(table: string): string {
+  assertSafeParameter("table", table);
+  if (!ALLOWED_TABLES.has(table)) {
+    throw new SafeDatabaseError(
+      `Security Exception: Disallowed table reference "${table}".`,
+      "DISALLOWED_TABLE"
+    );
+  }
+  return table;
+}
+
+/**
+ * Validates dynamic ORDER BY column against an explicit allowlist.
+ */
+export function assertSafeSortColumn(column: string): string {
+  assertSafeParameter("sortColumn", column);
+  if (!ALLOWED_PRODUCT_SORT_COLUMNS.has(column)) {
+    throw new SafeDatabaseError(
+      `Security Exception: Disallowed sort column "${column}".`,
+      "DISALLOWED_COLUMN"
+    );
+  }
+  return column;
+}
+
+/**
+ * Builds a PostgREST-safe ILIKE pattern stripped of filter syntax operators.
+ */
+export function buildSafeIlikePattern(searchQuery: string): string {
+  assertSafeParameter("ilikeQuery", searchQuery);
+  const safeValue = sanitizePostgrestFilterValue(searchQuery, 80);
+  return `%${safeValue}%`;
 }

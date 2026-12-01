@@ -5,6 +5,49 @@ import { rateLimiter } from "@/lib/security/rateLimiter";
 import { validateCatalogParams, deepInspectForSqlInjection } from "@/lib/security/sanitizer";
 import { securityLogger } from "@/lib/security/auditLogger";
 import { verifyRequestOrigin } from "@/lib/security/csrf";
+import { assertSafeTable } from "@/lib/security/safeDb";
+import { isSupabaseConfigured } from "@/lib/security/serverAuthStore";
+import { createClient } from "@/lib/supabase/server";
+
+async function loadCatalogFromDatabase(): Promise<Product[] | null> {
+  if (!isSupabaseConfigured()) return null;
+
+  try {
+    const supabase = await createClient();
+    const productsTable = assertSafeTable("products");
+    const tiersTable = assertSafeTable("bulk_pricing_tiers");
+
+    const { data: productsData, error: prodError } = await supabase
+      .from(productsTable)
+      .select(
+        "id, name, category, material, available_materials, description, base_price, moq, stock_status, image_url, is_active, lead_time, certifications, created_at"
+      )
+      .eq("is_active", true);
+
+    if (prodError || !productsData || productsData.length === 0) {
+      return null;
+    }
+
+    const { data: tiersData } = await supabase
+      .from(tiersTable)
+      .select("id, product_id, min_qty, max_qty, price_per_unit, created_at")
+      .order("min_qty", { ascending: true });
+
+    const tiersByProduct = new Map<string, Product["bulk_pricing_tiers"]>();
+    (tiersData || []).forEach((tier) => {
+      const existing = tiersByProduct.get(tier.product_id) || [];
+      existing.push(tier);
+      tiersByProduct.set(tier.product_id, existing);
+    });
+
+    return (productsData as Product[]).map((p) => ({
+      ...p,
+      bulk_pricing_tiers: tiersByProduct.get(p.id) || [],
+    }));
+  } catch {
+    return null;
+  }
+}
 
 export interface PaginationMeta {
   page: number;
@@ -162,7 +205,9 @@ export async function GET(request: NextRequest) {
 
   try {
     const { page, limit, category, material, stock, search, sortBy } = validation.params;
-    const result = processCatalog(INITIAL_PRODUCTS, page, limit, category, material, stock, search, sortBy);
+    const dbProducts = await loadCatalogFromDatabase();
+    const catalog = dbProducts || INITIAL_PRODUCTS;
+    const result = processCatalog(catalog, page, limit, category, material, stock, search, sortBy);
 
     return NextResponse.json(result, {
       status: 200,
@@ -293,7 +338,22 @@ export async function POST(request: NextRequest) {
       }
 
       if (body && Array.isArray(body.customCatalog) && body.customCatalog.length > 0) {
-        customCatalog = body.customCatalog;
+        const sanitizedCatalog = body.customCatalog
+          .slice(0, 100)
+          .filter(
+            (item: unknown): item is Product =>
+              Boolean(item) &&
+              typeof item === "object" &&
+              typeof (item as Product).id === "string" &&
+              typeof (item as Product).name === "string" &&
+              typeof (item as Product).category === "string" &&
+              typeof (item as Product).material === "string" &&
+              typeof (item as Product).base_price === "number" &&
+              typeof (item as Product).moq === "number"
+          );
+        if (sanitizedCatalog.length > 0) {
+          customCatalog = sanitizedCatalog;
+        }
       }
     } catch {
       // Body empty or not JSON, fallback to baseline

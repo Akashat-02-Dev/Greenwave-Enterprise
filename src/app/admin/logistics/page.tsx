@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { useAuth } from "@/lib/auth/AuthContext";
 import { INITIAL_ORDERS } from "@/lib/mockData";
 import { Order, OrderStatus } from "@/types/database";
 import { Card } from "@/components/ui/Card";
@@ -21,6 +22,14 @@ import {
 } from "lucide-react";
 
 export default function AdminLogisticsPage() {
+  const { profile, isAuthenticated, isInitialized } = useAuth();
+
+  useEffect(() => {
+    if (isInitialized && (!isAuthenticated || profile?.role !== "admin")) {
+      window.location.href = "/";
+    }
+  }, [isInitialized, isAuthenticated, profile]);
+
   const [orders, setOrders] = useState<Order[]>(INITIAL_ORDERS);
   const [editingTrackingId, setEditingTrackingId] = useState<string | null>(null);
   const [trackingInput, setTrackingInput] = useState<string>("");

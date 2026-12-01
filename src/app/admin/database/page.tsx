@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { useAuth } from "@/lib/auth/AuthContext";
 import { INITIAL_PRODUCTS, INITIAL_ORDERS, INITIAL_BUYER_PROFILES } from "@/lib/mockData";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -23,6 +24,14 @@ import {
 } from "lucide-react";
 
 export default function AdminDatabasePage() {
+  const { profile, isAuthenticated, isInitialized } = useAuth();
+
+  useEffect(() => {
+    if (isInitialized && (!isAuthenticated || profile?.role !== "admin")) {
+      window.location.href = "/";
+    }
+  }, [isInitialized, isAuthenticated, profile]);
+
   const [activeTable, setActiveTable] = useState<"profiles" | "products" | "bulk_pricing_tiers" | "orders" | "order_items" | "storage" | "security">("profiles");
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [successToast, setSuccessToast] = useState<string | null>(null);

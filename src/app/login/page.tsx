@@ -3,27 +3,29 @@
 import React, { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { useAuth, DEFAULT_ACCOUNTS } from "@/lib/auth/AuthContext";
+import { useAuth } from "@/lib/auth/AuthContext";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { BrandLogo } from "@/components/ui/BrandLogo";
-import { 
-  Leaf, 
-  ShieldCheck, 
-  Lock, 
-  Mail, 
-  ArrowRight, 
+import {
+  Lock,
+  Mail,
+  ArrowRight,
   ArrowLeft,
   AlertCircle,
-  Sparkles,
-  KeyRound,
-  ShieldAlert
 } from "lucide-react";
 
 function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectPath = searchParams?.get("redirect") || "/dashboard";
+  const rawRedirect = searchParams?.get("redirect") || "/dashboard";
+  // Prevent open redirect: only allow safe internal buyer paths
+  const redirectPath =
+    rawRedirect.startsWith("/") &&
+    !rawRedirect.startsWith("//") &&
+    !rawRedirect.startsWith("/admin")
+      ? rawRedirect
+      : "/dashboard";
 
   const { loginBuyer } = useAuth();
 
@@ -31,7 +33,6 @@ function LoginContent() {
   const [password, setPassword] = useState<string>("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [showDemoHelp, setShowDemoHelp] = useState<boolean>(true);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,13 +50,7 @@ function LoginContent() {
     setTimeout(() => {
       setIsLoading(false);
       router.push(redirectPath);
-    }, 400);
-  };
-
-  const handleFillDemoBuyer = () => {
-    setEmail(DEFAULT_ACCOUNTS.buyer.email);
-    setPassword(DEFAULT_ACCOUNTS.buyer.password);
-    setErrorMsg(null);
+    }, 300);
   };
 
   return (
@@ -98,6 +93,7 @@ function LoginContent() {
               <input
                 type="email"
                 required
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="procurement@company.com.au"
@@ -109,15 +105,13 @@ function LoginContent() {
           <div>
             <div className="flex justify-between items-center mb-1">
               <label className="text-stone-700 font-semibold">Password</label>
-              <span className="text-[10px] text-stone-400 cursor-pointer hover:underline">
-                Forgot password?
-              </span>
             </div>
             <div className="relative">
               <Lock className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="password"
                 required
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••••••"
@@ -146,37 +140,6 @@ function LoginContent() {
           </p>
         </div>
       </Card>
-
-      {/* Evaluation & Quick Demo Credentials Helper */}
-      <div className="p-4 rounded-2xl bg-teal-50/70 border border-[#2C797F]/30 space-y-2 text-xs">
-        <div className="flex items-center justify-between text-[#114C4A] font-bold">
-          <div className="flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-[#2C797F]" />
-            <span>Buyer Evaluation Account</span>
-          </div>
-          <button
-            onClick={handleFillDemoBuyer}
-            className="text-[11px] bg-[#114C4A] text-white px-2.5 py-1 rounded-full hover:bg-[#0C3E3B] transition"
-          >
-            Fill Credentials
-          </button>
-        </div>
-        <div className="text-[11px] text-emerald-900 font-mono space-y-0.5">
-          <p>Email: <strong>{DEFAULT_ACCOUNTS.buyer.email}</strong></p>
-          <p>Password: <strong>{DEFAULT_ACCOUNTS.buyer.password}</strong></p>
-        </div>
-      </div>
-
-      {/* Discreet Link to Operations Staff Admin Portal */}
-      <div className="text-center pt-2">
-        <Link
-          href="/admin/login"
-          className="inline-flex items-center gap-1 text-[11px] text-stone-500 hover:text-stone-800 transition"
-        >
-          <KeyRound className="w-3 h-3 text-stone-400" />
-          <span>Greenwave Operations Staff? Access Admin Security Gateway →</span>
-        </Link>
-      </div>
     </div>
   );
 }

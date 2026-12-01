@@ -1,38 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { rateLimiter } from "@/lib/security/rateLimiter";
 import { securityLogger } from "@/lib/security/auditLogger";
+import { requireAuth } from "@/lib/security/authorize";
 
 export async function GET(request: NextRequest) {
-  // 1. Authenticate that the caller is an authorized administrator
-  const roleCookie = request.cookies.get("greenwave_role")?.value;
-  if (roleCookie !== "admin") {
-    securityLogger.log({
-      type: "UNAUTHORIZED_ADMIN_ATTEMPT",
-      severity: "high",
-      ip: rateLimiter.getClientIp(request),
-      path: "/api/admin/security",
-      method: "GET",
-      description: "Unauthorized attempt to access security telemetry API without admin role.",
-    });
+  const auth = await requireAuth(request, {
+    allowedRoles: ["admin", "super_admin"],
+    tier: "admin",
+  });
+  if (!auth.ok) return auth.response;
 
-    return NextResponse.json(
-      { success: false, error: "Access Denied: Administrator role required." },
-      { status: 403 }
-    );
-  }
-
-  // 2. Impose admin tier rate limiting
-  const rateLimitResult = rateLimiter.check(request, "admin");
-  const rateLimitHeaders = rateLimiter.getHeaders(rateLimitResult);
-
-  if (!rateLimitResult.allowed) {
-    return NextResponse.json(
-      { success: false, error: "Admin API rate limit exceeded.", retryAfter: rateLimitResult.retryAfter },
-      { status: 429, headers: rateLimitHeaders }
-    );
-  }
-
-  // 3. Return comprehensive cybersecurity telemetry
   const rateLimitStats = rateLimiter.getStats();
   const metrics = securityLogger.getMetrics();
   const recentEvents = securityLogger.getRecentEvents(30);
@@ -46,6 +23,9 @@ export async function GET(request: NextRequest) {
         mode: "STRICT_PROTECTION",
         rateLimiter: {
           status: "ACTIVE",
+          distributedBackend: Boolean(
+            process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
+          ),
           trackedTiers: rateLimitStats.trackedTiers,
           activeTrackedClients: rateLimitStats.activeTrackedClients,
           tiers: rateLimitStats.tiersStats,
@@ -66,7 +46,20 @@ export async function GET(request: NextRequest) {
         rowLevelSecurity: {
           status: "ACTIVE",
           database: "Supabase PostgreSQL",
-          rlsEnforcedTables: ["profiles", "products", "orders", "order_items", "storage.objects"],
+          rlsEnforcedTables: [
+            "profiles",
+            "companies",
+            "company_members",
+            "categories",
+            "materials",
+            "products",
+            "bulk_pricing_tiers",
+            "orders",
+            "order_items",
+            "security_events",
+            "audit_events",
+            "storage.objects",
+          ],
         },
       },
       metrics,
@@ -74,7 +67,10 @@ export async function GET(request: NextRequest) {
     },
     {
       status: 200,
-      headers: rateLimitHeaders,
+      headers: {
+        ...auth.rateHeaders,
+        "Cache-Control": "no-store",
+      },
     }
   );
 }

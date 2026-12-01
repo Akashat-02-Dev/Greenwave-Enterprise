@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/ui/BrandLogo";
-import { Leaf, Award, CheckCircle2, Shield, Globe } from "lucide-react";
+import { Award, CheckCircle2, Shield, Globe } from "lucide-react";
 
 export function Footer() {
   return (
@@ -91,11 +91,6 @@ export function Footer() {
               <li>
                 <Link href="/dashboard" className="hover:text-white transition">
                   Buyer Procurement Hub
-                </Link>
-              </li>
-              <li>
-                <Link href="/admin/login" className="hover:text-white transition">
-                  Staff Security Gateway
                 </Link>
               </li>
               <li>

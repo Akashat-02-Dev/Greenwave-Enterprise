@@ -136,23 +136,44 @@ CREATE TABLE IF NOT EXISTS public.order_items (
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
 
--- 7. ENABLE ROW-LEVEL SECURITY (RLS)
+-- 7. ENABLE ROW-LEVEL SECURITY (RLS) ON ALL PUBLIC TABLES
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.materials ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bulk_pricing_tiers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.order_items ENABLE ROW LEVEL SECURITY;
 
--- 8. HELPER FUNCTION: Check if requesting user is Admin
+-- 8. HELPER FUNCTION: Check if requesting user is Admin (search_path hardened)
 CREATE OR REPLACE FUNCTION public.is_admin()
 RETURNS BOOLEAN AS $$
 BEGIN
   RETURN EXISTS (
-    SELECT 1 FROM public.profiles 
+    SELECT 1 FROM public.profiles
     WHERE id = auth.uid() AND role = 'admin'
   );
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '';
+
+-- 8B. TRIGGER FUNCTION: Prevent Buyers from self-escalating role or approval_status
+CREATE OR REPLACE FUNCTION public.prevent_profile_privilege_escalation()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF (NEW.role IS DISTINCT FROM OLD.role OR NEW.approval_status IS DISTINCT FROM OLD.approval_status) THEN
+    -- Allow changes only from verified admins or privileged server/migration sessions (auth.uid() IS NULL)
+    IF auth.uid() IS NOT NULL AND NOT public.is_admin() THEN
+      RAISE EXCEPTION 'Security Violation: Only verified administrators can modify role or approval status.';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '';
+
+DROP TRIGGER IF EXISTS enforce_profile_privilege_immutable ON public.profiles;
+CREATE TRIGGER enforce_profile_privilege_immutable
+  BEFORE UPDATE ON public.profiles
+  FOR EACH ROW EXECUTE FUNCTION public.prevent_profile_privilege_escalation();
 
 -- 9. ROW-LEVEL SECURITY POLICIES
 
@@ -163,11 +184,37 @@ CREATE POLICY "Buyers can view own profile" ON public.profiles
 
 DROP POLICY IF EXISTS "Buyers can update own profile" ON public.profiles;
 CREATE POLICY "Buyers can update own profile" ON public.profiles
-    FOR UPDATE USING (auth.uid() = id);
+    FOR UPDATE
+    USING (auth.uid() = id)
+    WITH CHECK (auth.uid() = id);
 
 DROP POLICY IF EXISTS "Admins full access profiles" ON public.profiles;
 CREATE POLICY "Admins full access profiles" ON public.profiles
-    FOR ALL USING (public.is_admin());
+    FOR ALL
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
+
+-- Categories RLS
+DROP POLICY IF EXISTS "Public can view categories" ON public.categories;
+CREATE POLICY "Public can view categories" ON public.categories
+    FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Admins full access categories" ON public.categories;
+CREATE POLICY "Admins full access categories" ON public.categories
+    FOR ALL
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
+
+-- Materials RLS
+DROP POLICY IF EXISTS "Public can view materials" ON public.materials;
+CREATE POLICY "Public can view materials" ON public.materials
+    FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Admins full access materials" ON public.materials;
+CREATE POLICY "Admins full access materials" ON public.materials
+    FOR ALL
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
 
 -- Products RLS
 DROP POLICY IF EXISTS "Public & Buyers can view active products" ON public.products;
@@ -176,16 +223,26 @@ CREATE POLICY "Public & Buyers can view active products" ON public.products
 
 DROP POLICY IF EXISTS "Admins full catalog access" ON public.products;
 CREATE POLICY "Admins full catalog access" ON public.products
-    FOR ALL USING (public.is_admin());
+    FOR ALL
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
 
 -- Bulk Pricing Tiers RLS
 DROP POLICY IF EXISTS "Anyone can view bulk pricing tiers" ON public.bulk_pricing_tiers;
 CREATE POLICY "Anyone can view bulk pricing tiers" ON public.bulk_pricing_tiers
-    FOR SELECT USING (true);
+    FOR SELECT USING (
+        EXISTS (
+            SELECT 1 FROM public.products
+            WHERE products.id = bulk_pricing_tiers.product_id
+            AND products.is_active = true
+        )
+    );
 
 DROP POLICY IF EXISTS "Admins full access bulk pricing tiers" ON public.bulk_pricing_tiers;
 CREATE POLICY "Admins full access bulk pricing tiers" ON public.bulk_pricing_tiers
-    FOR ALL USING (public.is_admin());
+    FOR ALL
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
 
 -- Orders RLS
 DROP POLICY IF EXISTS "Buyers can view own orders" ON public.orders;
@@ -194,11 +251,21 @@ CREATE POLICY "Buyers can view own orders" ON public.orders
 
 DROP POLICY IF EXISTS "Buyers can insert own orders" ON public.orders;
 CREATE POLICY "Buyers can insert own orders" ON public.orders
-    FOR INSERT WITH CHECK (auth.uid() = buyer_id);
+    FOR INSERT WITH CHECK (
+        auth.uid() = buyer_id
+        AND status = 'pending'
+        AND EXISTS (
+            SELECT 1 FROM public.profiles
+            WHERE profiles.id = auth.uid()
+            AND profiles.approval_status = 'approved'
+        )
+    );
 
 DROP POLICY IF EXISTS "Admins full orders access" ON public.orders;
 CREATE POLICY "Admins full orders access" ON public.orders
-    FOR ALL USING (public.is_admin());
+    FOR ALL
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
 
 -- Order Items RLS
 DROP POLICY IF EXISTS "Buyers can view own order items" ON public.order_items;
@@ -218,28 +285,33 @@ CREATE POLICY "Buyers can insert own order items" ON public.order_items
             SELECT 1 FROM public.orders 
             WHERE orders.id = order_items.order_id 
             AND orders.buyer_id = auth.uid()
+            AND orders.status = 'pending'
         )
     );
 
 DROP POLICY IF EXISTS "Admins full order items access" ON public.order_items;
 CREATE POLICY "Admins full order items access" ON public.order_items
-    FOR ALL USING (public.is_admin());
+    FOR ALL
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
 
 -- 10. AUTH WEBHOOK / TRIGGER FOR AUTOMATIC PROFILE PROVISIONING
+-- Always assigns 'buyer' and 'pending' regardless of client-supplied metadata
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
 BEGIN
-  INSERT INTO public.profiles (id, role, company_name, contact_name, abn)
+  INSERT INTO public.profiles (id, role, approval_status, company_name, contact_name, abn)
   VALUES (
     NEW.id,
-    COALESCE((NEW.raw_user_meta_data->>'role')::public.user_role, 'buyer'::public.user_role),
+    'buyer'::public.user_role,
+    'pending'::public.buyer_approval_status,
     COALESCE(NEW.raw_user_meta_data->>'company_name', 'Australian Enterprise Buyer'),
     NEW.raw_user_meta_data->>'contact_name',
     NEW.raw_user_meta_data->>'abn'
   );
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '';
 
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
@@ -258,13 +330,18 @@ VALUES ('custom-designs', 'custom-designs', false)
 ON CONFLICT (id) DO NOTHING;
 
 -- Storage Policy: Public Read for product-images
+DROP POLICY IF EXISTS "Public Read Product Images" ON storage.objects;
 CREATE POLICY "Public Read Product Images" ON storage.objects
     FOR SELECT USING (bucket_id = 'product-images');
 
+DROP POLICY IF EXISTS "Admin All Access Product Images" ON storage.objects;
 CREATE POLICY "Admin All Access Product Images" ON storage.objects
-    FOR ALL USING (bucket_id = 'product-images' AND public.is_admin());
+    FOR ALL
+    USING (bucket_id = 'product-images' AND public.is_admin())
+    WITH CHECK (bucket_id = 'product-images' AND public.is_admin());
 
 -- Storage Policy: Isolated Buyer Access for custom-designs
+DROP POLICY IF EXISTS "Buyer Insert Own Custom Designs" ON storage.objects;
 CREATE POLICY "Buyer Insert Own Custom Designs" ON storage.objects
     FOR INSERT WITH CHECK (
         bucket_id = 'custom-designs' 
@@ -272,6 +349,7 @@ CREATE POLICY "Buyer Insert Own Custom Designs" ON storage.objects
         AND (storage.foldername(name))[1] = auth.uid()::text
     );
 
+DROP POLICY IF EXISTS "Buyer Select Own Custom Designs" ON storage.objects;
 CREATE POLICY "Buyer Select Own Custom Designs" ON storage.objects
     FOR SELECT USING (
         bucket_id = 'custom-designs' 
@@ -279,6 +357,7 @@ CREATE POLICY "Buyer Select Own Custom Designs" ON storage.objects
         AND (storage.foldername(name))[1] = auth.uid()::text
     );
 
+DROP POLICY IF EXISTS "Admin Global Select Custom Designs" ON storage.objects;
 CREATE POLICY "Admin Global Select Custom Designs" ON storage.objects
     FOR SELECT USING (
         bucket_id = 'custom-designs' 

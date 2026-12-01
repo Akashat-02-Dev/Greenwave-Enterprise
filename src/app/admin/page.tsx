@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 
 export default function AdminDashboardPage() {
-  const { profile, isAuthenticated, isInitialized, getAllRegisteredBuyers, updateUserApprovalStatus, logout } = useAuth();
+  const { profile, isAuthenticated, isInitialized, refreshRegisteredBuyers, updateUserApprovalStatus, logout } = useAuth();
   const [registeredBuyers, setRegisteredBuyers] = useState<any[]>([]);
 
   useEffect(() => {
@@ -37,17 +37,20 @@ export default function AdminDashboardPage() {
   }, [isInitialized, isAuthenticated, profile]);
 
   useEffect(() => {
-    setRegisteredBuyers(getAllRegisteredBuyers());
-  }, []);
+    if (isInitialized && isAuthenticated && profile?.role === "admin") {
+      refreshRegisteredBuyers().then(setRegisteredBuyers);
+    }
+  }, [isInitialized, isAuthenticated, profile, refreshRegisteredBuyers]);
 
   const pendingBuyers = registeredBuyers.filter((u) => u.profile?.approval_status === "pending");
   const pendingOrders = INITIAL_ORDERS.filter((o) => o.status === "pending");
   const manufacturingOrders = INITIAL_ORDERS.filter((o) => o.status === "manufacturing");
   const lowStockProducts = INITIAL_PRODUCTS.filter((p) => p.stock_status === "low_stock");
 
-  const handleQuickApprove = (userId: string, companyName: string) => {
-    updateUserApprovalStatus(userId, "approved");
-    setRegisteredBuyers(getAllRegisteredBuyers());
+  const handleQuickApprove = async (userId: string, companyName: string) => {
+    await updateUserApprovalStatus(userId, "approved");
+    const updated = await refreshRegisteredBuyers();
+    setRegisteredBuyers(updated);
   };
 
   return (

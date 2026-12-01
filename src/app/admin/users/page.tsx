@@ -30,7 +30,7 @@ import {
 import { globalBloomFilter, BloomSearchResult } from "@/lib/security/bloomFilter";
 
 export default function AdminUsersPage() {
-  const { profile, isAuthenticated, isInitialized, getAllRegisteredBuyers, updateUserApprovalStatus } = useAuth();
+  const { profile, isAuthenticated, isInitialized, refreshRegisteredBuyers, updateUserApprovalStatus } = useAuth();
   const [buyers, setBuyers] = useState<StoredUser[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -45,18 +45,20 @@ export default function AdminUsersPage() {
     }
   }, [isInitialized, isAuthenticated, profile]);
 
-  const loadBuyers = () => {
-    const list = getAllRegisteredBuyers();
+  const loadBuyers = async () => {
+    const list = await refreshRegisteredBuyers();
     setBuyers(list);
   };
 
   useEffect(() => {
-    loadBuyers();
-  }, []);
+    if (isInitialized && isAuthenticated && profile?.role === "admin") {
+      loadBuyers();
+    }
+  }, [isInitialized, isAuthenticated, profile]);
 
-  const handleStatusChange = (userId: string, companyName: string, newStatus: BuyerApprovalStatus) => {
-    updateUserApprovalStatus(userId, newStatus);
-    loadBuyers();
+  const handleStatusChange = async (userId: string, companyName: string, newStatus: BuyerApprovalStatus) => {
+    await updateUserApprovalStatus(userId, newStatus);
+    await loadBuyers();
 
     const statusLabel =
       newStatus === "approved"

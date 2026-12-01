@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useQuote } from "@/lib/store/QuoteContext";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { INITIAL_PRODUCTS, INITIAL_ORDERS } from "@/lib/mockData";
-import { Order, OrderItem, ShippingAddress } from "@/types/database";
+import { INITIAL_PRODUCTS } from "@/lib/mockData";
+import { Order, ShippingAddress } from "@/types/database";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { formatCurrency, getTierForQuantity } from "@/lib/utils";
@@ -45,6 +45,7 @@ export default function CheckoutPaymentPage() {
 
   const [paymentTerms, setPaymentTerms] = useState<"invoice30" | "eft" | "card">("invoice30");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [orderError, setOrderError] = useState<string | null>(null);
   const [formData, setFormData] = useState<ShippingAddress>(shippingAddress);
 
   const handleInputChange = (field: keyof ShippingAddress, value: string) => {
@@ -53,49 +54,45 @@ export default function CheckoutPaymentPage() {
 
   const handleFinalizeOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    setOrderError(null);
     setIsSubmitting(true);
 
     // Save updated address
     setShippingAddress(formData);
 
-    // Simulate order mutation in Supabase orders & order_items
-    const newOrderId = "ord-" + Math.floor(1000 + Math.random() * 9000) + "-au";
-
-    const newOrder: Order = {
-      id: newOrderId,
-      buyer_id: profile?.id || "b1000000-0000-0000-0000-000000000001",
-      status: "pending",
-      total_amount: totalAmount,
-      shipping_address: formData,
-      tracking_number: "STAR-AU-" + Math.floor(10000000 + Math.random() * 90000000),
-      created_at: new Date().toISOString(),
-      order_items: [
-        {
-          id: "item-" + Math.random().toString(36).substring(2, 7),
-          order_id: newOrderId,
-          product_id: product.id,
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productId: product.id,
           quantity,
-          unit_price: tierPrice,
-          custom_design_path: activeItem?.artwork
-            ? `custom-designs/${profile?.id || "demo"}/${activeItem.artwork.fileName}`
-            : null,
-          custom_instructions: activeItem?.artwork?.instructions || null,
-          products: product,
-        },
-      ],
-    };
+          shippingAddress: formData,
+          paymentTerms,
+          artworkFileName: activeItem?.artwork?.fileName || null,
+          customInstructions: activeItem?.artwork?.instructions || null,
+        }),
+      });
 
-    // Store in session so order details page can retrieve it
-    const existingOrders = JSON.parse(sessionStorage.getItem("greenwave_orders") || "[]");
-    sessionStorage.setItem("greenwave_orders", JSON.stringify([newOrder, ...existingOrders]));
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.order) {
+        setOrderError(data.error || "Unable to verify and place order.");
+        setIsSubmitting(false);
+        return;
+      }
 
-    // Reset quote
-    clearQuote();
+      const newOrder = data.order as Order;
+      const existingOrders = JSON.parse(sessionStorage.getItem("greenwave_orders") || "[]");
+      sessionStorage.setItem("greenwave_orders", JSON.stringify([newOrder, ...existingOrders]));
 
-    setTimeout(() => {
+      clearQuote();
       setIsSubmitting(false);
-      router.push(`/dashboard/orders/${newOrderId}`);
-    }, 1200);
+      router.push(`/dashboard/orders/${newOrder.id}`);
+    } catch {
+      setOrderError("Network error submitting order. Please retry.");
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -117,6 +114,11 @@ export default function CheckoutPaymentPage() {
       </div>
 
       <form onSubmit={handleFinalizeOrder} className="space-y-8">
+        {orderError && (
+          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs">
+            <strong>Order Verification Failed:</strong> {orderError}
+          </div>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
           {/* Left Column: Enterprise Billing & Australian Freight Delivery Address */}
           <div className="md:col-span-7 space-y-6">
@@ -203,7 +205,9 @@ export default function CheckoutPaymentPage() {
                     <label className="block text-stone-600 font-semibold mb-1">State</label>
                     <select
                       value={formData.state}
-                      onChange={(e) => handleInputChange("state", e.target.value as any)}
+                      onChange={(e) =>
+                        handleInputChange("state", e.target.value as ShippingAddress["state"])
+                      }
                       className="w-full p-2.5 rounded-xl border border-stone-300 focus:outline-none focus:border-[#114C4A] bg-white"
                     >
                       <option value="NSW">NSW</option>

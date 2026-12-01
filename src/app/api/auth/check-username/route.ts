@@ -4,6 +4,7 @@ import { rateLimiter } from "@/lib/security/rateLimiter";
 import { containsSqlInjection } from "@/lib/security/sanitizer";
 import { securityLogger } from "@/lib/security/auditLogger";
 import { MOCK_BUYER_PROFILE, MOCK_PENDING_BUYER_PROFILE, MOCK_ADMIN_PROFILE } from "@/lib/mockData";
+import { isUsernameTakenOnServer } from "@/lib/security/serverAuthStore";
 
 export async function GET(request: NextRequest) {
   const ip = rateLimiter.getClientIp(request);
@@ -100,7 +101,7 @@ export async function GET(request: NextRequest) {
       MOCK_ADMIN_PROFILE.username?.toLowerCase(),
     ].filter(Boolean);
 
-    return baselineHandles.includes(user);
+    return baselineHandles.includes(user) || isUsernameTakenOnServer(user);
   };
 
   // 5. Execute 2-stage Bloom Filter Search
